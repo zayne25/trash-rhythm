@@ -18,10 +18,11 @@ Game.render = {
   },
 
   // 每帧绘制（main.js 已做 dpr setTransform）。t 来自 Game.audio.getTime()
-  // 绘制顺序：背景渐变 → 节拍网格线 → 判定线（随节拍呼吸发光）→ 下落音符 → 四个桶
+  // 绘制顺序（蓝白浅色主题，色值一律取 css/base.css 变量）：
+  //   背景浅色渐变（--bg-1→--bg-2）→ 淡蓝节拍网格线 → 蓝色判定线（随节拍呼吸发光）→ 下落音符 → 四个桶
   // 音符 y = JUDGE_Y - (hitTime - t) * state.level.speed
   //   dtn = hitTime - t > 2.2 → break（谱面有序）；y < -30 → 跳过；judged → 跳过（反馈交给 fx）
-  // 音符瓦片：124×44 圆角矩形，中性描边（不能露出分类颜色，否则泄题），文字 trash.name 居中
+  // 音符瓦片：124×44 圆角矩形，白底深字 + 中性灰描边（不能露出分类颜色，否则泄题），文字 trash.name 居中
   // 桶按下高亮：state.pressedBin === i 且 performance.now() - state.pressedAt < 130
   draw(t) {
     // TODO(乙)
