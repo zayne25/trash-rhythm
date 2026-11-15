@@ -43,6 +43,22 @@
   名称/分类/依据对照表，人工逐条核对，分类错误率 0%。levels.js 检查确认 BPM/速度/
   时长/密度/难度池逐关递增，无需修改。
 
+**11月15日 · 任务2：实现 storage.js 与 ui.js 页面外壳**
+
+- 提示词：
+  "请先阅读 ARCHITECTURE.md 和 AGENTS.md，严格遵守接口契约。实现 js/storage.js：
+  localStorage key 'trash-rhythm-best'，get 读不到返回 0，set 只在新分数更高时写入，
+  JSON 序列化并异常容错。再实现 js/ui.js：init() 绑定按钮与菜单最高分刷新；
+  showScreen/startLevel/updateHUD/popup/showPause/showResult 按契约实现……"
+- AI 输出的问题：
+  ① 初版 updateHUD 未做防御，菜单页（state.score 未定义）会报错；② popup 连续触发时
+  旧定时器没清，弹窗会提前消失；③ 结算"破纪录"判断放在 storage.set 之后用旧值比较，
+  顺序错了会永远显示新纪录。
+- 我的修改：
+  ① updateHUD 开头加 `st.score === undefined` 守卫；② popup 内 clearTimeout(this._popupTimer)
+  再 setTimeout；③ 先读 oldBest 再 set，用 `st.score > oldBest` 判断。另用 node 模拟
+  localStorage 逐项验证：低分不写入、无记录返回 0、隐私模式异常静默降级。
+
 ## 阶段四：组装联调（待填）
 
 （待填）
