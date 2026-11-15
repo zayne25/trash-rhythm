@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>垃圾分类大作战</title>
+<link rel="stylesheet" href="css/base.css">
+</head>
+<body>
+
+  <!-- 主菜单 -->
+  <div id="screen-menu" class="screen">
+    <h1 class="logo">垃圾分类大作战</h1>
+    <p class="slogan">跟着节拍，把垃圾投进正确的桶！</p>
+    <div class="level-list">
+      <button class="level-card" data-level="0">
+        <span class="lv-name">第 1 关 · 环保新人</span>
+        <span class="lv-desc">慢速节拍 · 认识四分类</span>
+        <span class="lv-best" data-best="0">最高分 --</span>
+      </button>
+      <button class="level-card" data-level="1">
+        <span class="lv-name">第 2 关 · 分类能手</span>
+        <span class="lv-desc">节奏加快 · 半拍音符</span>
+        <span class="lv-best" data-best="1">最高分 --</span>
+      </button>
+      <button class="level-card" data-level="2">
+        <span class="lv-name">第 3 关 · 环保大师</span>
+        <span class="lv-desc">高速高密度 · 手感考验</span>
+        <span class="lv-best" data-best="2">最高分 --</span>
+      </button>
+    </div>
+    <div class="help">
+      <p>键位：<b>D 可回收</b> · <b>F 有害</b> · <b>J 厨余</b> · <b>K 其他</b>（也可以直接点击 / 触摸下方的桶）</p>
+      <p>垃圾落到判定线那一刻按对应的桶：越准分越高；按错桶会弹出分类知识并扣一条命！</p>
+    </div>
+    <p class="credit">使用 CodeBuddy 协作开发 · 三人小组</p>
+  </div>
+
+  <!-- 游戏页 -->
+  <div id="screen-game" class="screen hidden">
+    <div class="hud">
+      <span id="hud-level">--</span>
+      <span id="hud-score">0</span>
+      <span id="hud-combo"></span>
+      <span id="hud-lives"></span>
+    </div>
+    <div class="hud-progress-track"><div id="hud-progress"></div></div>
+    <div class="stage-wrap">
+      <canvas id="stage" width="960" height="640"></canvas>
+      <div id="popup" class="popup hidden"></div>
+      <div id="pause-overlay" class="overlay hidden">
+        <div class="panel">
+          <h2>已暂停</h2>
+          <button id="btn-resume">继续</button>
+          <button id="btn-quit">返回菜单</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 结算页 -->
+  <div id="screen-result" class="screen hidden">
+    <div class="panel result-panel">
+      <h2 id="result-title">结算</h2>
+      <div id="result-grade" class="grade">S</div>
+      <div class="result-rows">
+        <div><span>得分</span><b id="result-score">0</b></div>
+        <div><span>最大连击</span><b id="result-combo">0</b></div>
+        <div><span>准确率</span><b id="result-acc">0%</b></div>
+        <div><span>本关最高分</span><b id="result-best">0</b></div>
+      </div>
+      <p id="result-record" class="record hidden">🎉 新纪录！</p>
+      <div class="result-btns">
+        <button id="btn-retry">再来一局</button>
+        <button id="btn-back">返回菜单</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 数据（丙）：用 JS 而非 JSON，保证双击 index.html（file://）也能加载 -->
+  <script src="data/trash.js"></script>
+  <script src="data/levels.js"></script>
+
+  <!-- 模块（加载顺序不可调整：storage → audio → chart → judge → fx → render → input → ui → main） -->
+  <script src="js/storage.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/chart.js"></script>
+  <script src="js/judge.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
