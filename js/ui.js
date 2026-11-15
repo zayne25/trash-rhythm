@@ -27,5 +27,6 @@ Game.ui = {
 
   // 结算：评级 S(≥0.9)/A(≥0.75)/B(≥0.6)/C，未通关(生命耗尽)直接 C 且标题"游戏结束"；
   //       通关时 Game.storage.set 更新最高分，破纪录显示 #result-record
+  //       评级元素 #result-grade 需按结果追加 grade-S / grade-A / grade-B / grade-C 类（css 已定义配色）
   showResult() { /* TODO(丙) */ },
 };
