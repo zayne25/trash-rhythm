@@ -90,7 +90,8 @@ window.Game = { state, audio, chart, judge, render, fx, input, ui, storage, main
 - 逻辑分辨率 960×640，devicePixelRatio 缩放由 main.js 统一处理（`ctx.setTransform(dpr,0,0,dpr,0,0)`）；
 - 判定线 `JUDGE_Y = 520`；
 - 桶区：`y=556`，高 76；桶宽 190、间距 16、左右 pad 56（见 `render.BIN`）；
-- 音符瓦片 124×44，中性描边（**不得显示分类颜色，否则泄题**）；
+- 音符瓦片 124×44，**白底深字 + 中性灰描边**（**不得显示分类颜色，否则泄题**）；
+- 视觉主题：**蓝白清爽浅色主题**（画布内也是浅色底：浅色背景渐变、蓝色判定线、淡蓝节拍网格线），颜色一律引用 `css/base.css` 变量；
 - 下落公式：`y = JUDGE_Y - (hitTime - t) * state.level.speed`。
 
 ## 8. 数据文件说明
