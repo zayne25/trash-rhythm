@@ -26,9 +26,34 @@
 
 （待填）
 
-## 阶段三：实现 —— render.js（待填）
+## 阶段三：实现 —— render.js
 
-（待填）
+**11月15日 · 实现 render.js 的 draw(t) 主绘制流程**
+
+- 提示词：
+  “请先阅读根目录的 ARCHITECTURE.md 和 AGENTS.md，严格遵守其中的接口契约与代码规则。
+  我是乙（feat/render），只负责 js/render.js、js/effects.js、js/input.js。视觉主题为蓝白清爽
+  浅色主题（色值一律取 css/base.css 变量）。实现 js/render.js 的 draw(t)：canvas 逻辑分辨率
+  960×640。① 背景浅色线性渐变（--bg-1 到 --bg-2）；② 节拍网格线——按 level.bpm 算出半拍间距，
+  判定线下方画淡蓝横线随时间上移；③ 判定线 y=520，透明度和线宽随节拍相位呼吸发光（蓝色 accent）；
+  ④ 下落音符——y = JUDGE_Y - (hitTime - t) × level.speed，跳过 judged 和 y<-30 的，
+  hitTime-t>2.2 时 break；每颗画 124×44 圆角矩形瓦片（白底深字 + 中性灰描边，绝对不能用分类
+  颜色，否则泄题）+ 居中写 trash.name（17px 深色字）；⑤ 四个分类桶——按 BIN 常量画圆角矩形，
+  BIN_COLORS 填色，桶里写白色 BIN_NAMES 和键位角标 D/F/J/K；state.pressedBin===i 且距 pressedAt
+  不足 130ms 时该桶提亮。写一个 roundRect 帮助函数。”
+- AI 输出的问题：
+  ① base.css 目前仍是深绿主题、且没有瓦片专用变量，若按提示词把“浅蓝白背景 / 白底深字”直接
+  写死在 render.js 里，违反规则 5（颜色只能引用 base.css 变量），而且丙换主题后画面不会跟随；
+  ② 开局倒计时阶段 t 为负数，直接 t % period 会得到负相位，网格线滚动和判定线呼吸会错位；
+  ③ fx.draw(ctx) 的调用归属契约没写死（main.js 循环 TODO 里只列了 fx.update），AI 若自作主张
+  在 render 末尾调用，将来 main 也调一次就会双重绘制。
+- 我的修改：
+  ① 改为运行时 getComputedStyle(document.documentElement) 读取 CSS 变量并缓存成 palette，
+  变量缺失才用浅蓝白兜底值——丙把 base.css 换成浅色主题后渲染自动跟随，乙零改动；同时发现
+  需要瓦片底/字色两个新变量，建议丙在 base.css 补 --tile / --tile-text；
+  ② 加 phaseOf(t, period) 帮助函数，用 ((t/period)%1+1)%1 把任意时间相位归一化到 [0,1)，
+  负 t 时网格与呼吸均正确；
+  ③ render 里不调 fx.draw，把“反馈绘制归属”列为联调议题留组长裁决。
 
 ## 阶段四：实现 —— effects.js / input.js（待填）
 
