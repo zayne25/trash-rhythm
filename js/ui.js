@@ -7,25 +7,108 @@ Game.ui = {
 
   // 初始化：绑定按钮（.level-card → Game.main.newRun、btn-resume/btn-quit/btn-retry/btn-back），
   //         刷新菜单最高分（.lv-best[data-best=i] ← Game.storage.get(i)，0 显示 '--'）
-  init() { /* TODO(丙) */ },
+  init() {
+    document.querySelectorAll('.level-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        Game.main.newRun(Number(card.dataset.level));
+      });
+    });
+    document.getElementById('btn-resume').addEventListener('click', () => Game.main.togglePause());
+    document.getElementById('btn-quit').addEventListener('click', () => Game.main.backToMenu());
+    document.getElementById('btn-retry').addEventListener('click', () => Game.main.retry());
+    document.getElementById('btn-back').addEventListener('click', () => Game.main.backToMenu());
+    this.refreshBest();
+  },
+
+  // 刷新菜单三个卡片的最高分（结算破纪录后回菜单也要是最新的）
+  refreshBest() {
+    document.querySelectorAll('.lv-best').forEach((el) => {
+      const best = Game.storage.get(Number(el.dataset.best));
+      el.textContent = best > 0 ? '最高分 ' + best : '最高分 --';
+    });
+  },
 
   // 切页：showScreen('menu' | 'game' | 'result')，操作 #screen-* 的 .hidden
-  showScreen(name) { /* TODO(丙) */ },
+  showScreen(name) {
+    ['menu', 'game', 'result'].forEach((n) => {
+      document.getElementById('screen-' + n).classList.toggle('hidden', n !== name);
+    });
+    if (name !== 'game') this.showPause(false);
+    if (name === 'menu') this.refreshBest();
+  },
 
   // 开局：切到 game 页，#hud-level = level.name，清空 HUD
-  startLevel(levelIdx) { /* TODO(丙) */ },
+  startLevel(levelIdx) {
+    this.showScreen('game');
+    document.getElementById('hud-level').textContent = Game.LEVELS[levelIdx].name;
+    document.getElementById('hud-score').textContent = '0';
+    document.getElementById('hud-combo').textContent = '';
+    document.getElementById('hud-lives').textContent = '';
+    document.getElementById('hud-progress').style.width = '0%';
+  },
 
   // 每帧刷新：#hud-score / #hud-combo（≥2 连击显示 "N 连击 ×倍率"）/
   //           #hud-lives（'♥'.repeat(lives) + '♡'.repeat(3-lives)）/ #hud-progress 宽度%
-  updateHUD() { /* TODO(丙) */ },
+  updateHUD() {
+    const st = Game.state;
+    if (!st || st.score === undefined) return; // 菜单页没有运行数据，跳过
+    document.getElementById('hud-score').textContent = st.score;
+    document.getElementById('hud-combo').textContent =
+      st.combo >= 2 ? st.combo + ' 连击 ×' + Game.judge.multFor(st.combo) : '';
+    const lives = Math.max(0, Math.min(3, st.lives));
+    document.getElementById('hud-lives').textContent = '♥'.repeat(lives) + '♡'.repeat(3 - lives);
+    const total = st.notes ? st.notes.length : 0;
+    const pct = total > 0 ? (st.judged / total) * 100 : 0;
+    document.getElementById('hud-progress').style.width = pct.toFixed(1) + '%';
+  },
 
   // 分类错误弹窗（wrongBin 时由 main.onJudge 调用）：
   //   "<名字> 属于 <分类名(cat-N 着色)>" + "<tip>"，2.4 秒后自动隐藏（注意 clearTimeout 防叠加）
-  popup(note, result) { /* TODO(丙) */ },
+  popup(note, result) {
+    const el = document.getElementById('popup');
+    const t = note.trash;
+    el.innerHTML =
+      '<b>' + t.name + '</b> 属于 <span class="cat-' + note.bin + '">' +
+      this.CAT_NAMES[note.bin] + '</span><br>' + t.tip;
+    el.classList.remove('hidden');
+    clearTimeout(this._popupTimer);
+    this._popupTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+  },
 
-  showPause(show) { /* TODO(丙): #pause-overlay 的 .hidden */ },
+  showPause(show) {
+    document.getElementById('pause-overlay').classList.toggle('hidden', !show);
+  },
 
   // 结算：评级 S(≥0.9)/A(≥0.75)/B(≥0.6)/C，未通关(生命耗尽)直接 C 且标题"游戏结束"；
   //       通关时 Game.storage.set 更新最高分，破纪录显示 #result-record
-  showResult() { /* TODO(丙) */ },
+  //       评级元素 #result-grade 需按结果追加 grade-S / grade-A / grade-B / grade-C 类（css 已定义配色）
+  showResult() {
+    const st = Game.state;
+    const cleared = st.lives > 0;
+    const acc = Game.judge ? Game.judge.accuracy() : 0;
+    const grade = cleared
+      ? (acc >= 0.9 ? 'S' : acc >= 0.75 ? 'A' : acc >= 0.6 ? 'B' : 'C')
+      : 'C';
+
+    document.getElementById('result-title').textContent = cleared ? '通关结算' : '游戏结束';
+
+    const gradeEl = document.getElementById('result-grade');
+    gradeEl.className = 'grade grade-' + grade;
+    gradeEl.textContent = grade;
+
+    document.getElementById('result-score').textContent = st.score;
+    document.getElementById('result-combo').textContent = st.maxCombo;
+    document.getElementById('result-acc').textContent = Math.round(acc * 100) + '%';
+
+    // 最高分：通关才写入记录；破纪录 = 本次得分 > 写入前的旧纪录
+    const oldBest = Game.storage.get(st.levelIdx);
+    if (cleared) Game.storage.set(st.levelIdx, st.score);
+    const newBest = Game.storage.get(st.levelIdx);
+    document.getElementById('result-best').textContent = newBest;
+    document.getElementById('result-record').classList.toggle(
+      'hidden', !(cleared && st.score > oldBest)
+    );
+
+    this.showScreen('result');
+  },
 };

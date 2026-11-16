@@ -10,27 +10,68 @@
 
   <!-- 主菜单 -->
   <div id="screen-menu" class="screen">
-    <h1 class="logo">垃圾分类大作战</h1>
-    <p class="slogan">跟着节拍，把垃圾投进正确的桶！</p>
+    <div class="menu-bg" aria-hidden="true">
+      <span class="orb orb-0"></span>
+      <span class="orb orb-1"></span>
+      <span class="orb orb-2"></span>
+      <span class="orb orb-3"></span>
+    </div>
+
+    <header class="menu-head">
+      <h1 class="logo">垃圾分类大作战</h1>
+      <p class="logo-sub">TRASH · SORT · RHYTHM</p>
+      <p class="slogan">跟着节拍，把垃圾投进正确的桶！</p>
+    </header>
+
+    <div class="bin-strip" aria-hidden="true">
+      <span class="bin-chip bc-0"><i></i>可回收物</span>
+      <span class="bin-chip bc-1"><i></i>有害垃圾</span>
+      <span class="bin-chip bc-2"><i></i>厨余垃圾</span>
+      <span class="bin-chip bc-3"><i></i>其他垃圾</span>
+    </div>
+
     <div class="level-list">
       <button class="level-card" data-level="0">
-        <span class="lv-name">第 1 关 · 环保新人</span>
-        <span class="lv-desc">慢速节拍 · 认识四分类</span>
-        <span class="lv-best" data-best="0">最高分 --</span>
+        <span class="lv-no">01</span>
+        <span class="lv-main">
+          <span class="lv-name">环保新人</span>
+          <span class="lv-desc">慢速节拍 · 认识四分类</span>
+        </span>
+        <span class="lv-right">
+          <span class="lv-dots" aria-hidden="true"><i class="on"></i><i></i><i></i></span>
+          <span class="lv-best" data-best="0">最高分 --</span>
+        </span>
       </button>
       <button class="level-card" data-level="1">
-        <span class="lv-name">第 2 关 · 分类能手</span>
-        <span class="lv-desc">节奏加快 · 半拍音符</span>
-        <span class="lv-best" data-best="1">最高分 --</span>
+        <span class="lv-no">02</span>
+        <span class="lv-main">
+          <span class="lv-name">分类能手</span>
+          <span class="lv-desc">节奏加快 · 半拍音符</span>
+        </span>
+        <span class="lv-right">
+          <span class="lv-dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span>
+          <span class="lv-best" data-best="1">最高分 --</span>
+        </span>
       </button>
       <button class="level-card" data-level="2">
-        <span class="lv-name">第 3 关 · 环保大师</span>
-        <span class="lv-desc">高速高密度 · 手感考验</span>
-        <span class="lv-best" data-best="2">最高分 --</span>
+        <span class="lv-no">03</span>
+        <span class="lv-main">
+          <span class="lv-name">环保大师</span>
+          <span class="lv-desc">高速高密度 · 手感考验</span>
+        </span>
+        <span class="lv-right">
+          <span class="lv-dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span>
+          <span class="lv-best" data-best="2">最高分 --</span>
+        </span>
       </button>
     </div>
+
     <div class="help">
-      <p>键位：<b>D 可回收</b> · <b>F 有害</b> · <b>J 厨余</b> · <b>K 其他</b>（也可以直接点击 / 触摸下方的桶）</p>
+      <p>
+        键位：<kbd class="k-0">D</kbd> 可回收 · <kbd class="k-1">F</kbd> 有害 ·
+        <kbd class="k-2">J</kbd> 厨余 · <kbd class="k-3">K</kbd> 其他
+        （也可以直接点击 / 触摸下方的桶）
+      </p>
       <p>垃圾落到判定线那一刻按对应的桶：越准分越高；按错桶会弹出分类知识并扣一条命！</p>
     </div>
     <p class="credit">使用 CodeBuddy 协作开发 · 三人小组</p>
@@ -39,7 +80,7 @@
   <!-- 游戏页 -->
   <div id="screen-game" class="screen hidden">
     <div class="hud">
-      <span id="hud-level">--</span>
+      <span id="hud-level" class="hud-chip">--</span>
       <span id="hud-score">0</span>
       <span id="hud-combo"></span>
       <span id="hud-lives"></span>
@@ -52,7 +93,7 @@
         <div class="panel">
           <h2>已暂停</h2>
           <button id="btn-resume">继续</button>
-          <button id="btn-quit">返回菜单</button>
+          <button id="btn-quit" class="btn-ghost">返回菜单</button>
         </div>
       </div>
     </div>
@@ -72,7 +113,7 @@
       <p id="result-record" class="record hidden">🎉 新纪录！</p>
       <div class="result-btns">
         <button id="btn-retry">再来一局</button>
-        <button id="btn-back">返回菜单</button>
+        <button id="btn-back" class="btn-ghost">返回菜单</button>
       </div>
     </div>
   </div>
