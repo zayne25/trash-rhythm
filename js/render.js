@@ -2,6 +2,22 @@
 // 只读 Game.state 绘制，禁止写任何游戏状态（分数/连击/生命一律由 judge.js 管理）。
 window.Game = window.Game || {};
 
+Game.render = {
+  // ★坐标常量（冻结，input.js 的点击判定依赖 binRect）
+  W: 960,
+  H: 640,
+  JUDGE_Y: 520,
+  BIN: { y: 556, w: 190, h: 76, gap: 16, pad: 56 },
+  BIN_NAMES: ['可回收物', '有害垃圾', '厨余垃圾', '其他垃圾'],
+  BIN_KEYS: ['D', 'F', 'J', 'K'],
+  BIN_COLORS: ['#3b82f6', '#ef4444', '#22c55e', '#9ca3af'], // 与 css 变量 --bin-0~3 一致
+
+  binRect(i) {
+    const B = this.BIN;
+    return { x: B.pad + i * (B.w + B.gap), y: B.y, w: B.w, h: B.h };
+  },
+};
+
 (function () {
   // 画布内用到的字体（与 base.css body 字体一致，非色值不违反规则5）
   const FONT = 'system-ui, "Microsoft YaHei", sans-serif';

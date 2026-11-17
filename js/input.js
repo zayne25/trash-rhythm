@@ -2,6 +2,8 @@
 // 职责：键盘 / 鼠标 / 触屏三端输入，统一收敛到 press(bin)，屏蔽 scene 状态。
 window.Game = window.Game || {};
 
+Game.input = {}; // 骨架占位：后续 Object.assign(Game.input, ...) 需要它先存在
+
 (function () {
   // 把指针事件坐标换算成画布 960×640 逻辑坐标（canvas CSS 尺寸可能与逻辑分辨率不同）
   function toLogical(e) {
