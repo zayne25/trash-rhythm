@@ -61,8 +61,10 @@ Game.judge = (function () {
       s.combo = (s.combo || 0) + 1;
       s.score = (s.score || 0) + Math.round(BASE[result] * multFor(s.combo));
     } else if (result === 'bad') {
-      s.combo = 0;                 // bad 重置连击，倍率回到 ×1.0
-      s.score = (s.score || 0) + Math.round(BASE.bad * multFor(s.combo));
+      // 契约第 4 节「30 × 连击倍率（combo 重置）」的先后顺序已由组长裁定：
+      // 先用归零前的连击取倍率计分，再重置连击（与 perfect/good 先加 combo 再取倍率一致）
+      s.score = (s.score || 0) + Math.round(BASE.bad * multFor(s.combo || 0));
+      s.combo = 0;
     } else {
       // miss / wrongBin：重置连击并扣 1 命
       s.combo = 0;
