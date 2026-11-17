@@ -97,6 +97,25 @@
   帮助函数，按 960/rect.width、640/rect.height 比例换算后再用 hitBin() 遍历 binRect 判定；
   ③ press 开头加 st 判空，与 render.js 的防御写法保持一致。
 
-## 阶段五：联调与调试（待填）
+## 阶段五：联调与调试
 
-（待填）
+**11月17日 · 修复启动崩溃（组长代码审查发现）**
+
+- 提示词：
+  （转发组长的代码审查报告与修复指令）“乙：render.js 和 input.js 各有一处启动崩溃，改两处就好：
+  render.js 在 window.Game = ... 之后把骨架里的冻结常量块加回来（这段是契约冻结的，不能删）；
+  input.js 在 window.Game = ... 之后加一行 Game.input = {}；改完必须双击 index.html 打开页面
+  按 F12 确认控制台没有红色报错，再 push + 更新日志。”
+- AI 输出的问题：
+  ① 我重写 render.js / input.js 时把 stub 开头定义 Game.render = { W, H, JUDGE_Y, BIN, ... binRect }
+  和 Game.input = { KEYS, ... } 的骨架块整段删掉了，只留 IIFE 里的 Object.assign——
+  Object.assign(undefined) 抛 "Cannot convert undefined or null to object"，页面一打开就崩，
+  画面和键盘全部失效；② 根因是合并 master 解决 render.js 冲突时用整文件重写覆盖了冲突，
+  顺手把骨架注释块也冲掉了，属于不当合并方式；③ 提交前只看了 lint（只能查语法，查不出
+  运行时引用错误），没有实际打开页面验证——这个崩溃在 file:// 下双击必现。
+- 我的修改：
+  ① 按组长指令恢复 Game.render 冻结骨架（W/H/JUDGE_Y/BIN/BIN_NAMES/BIN_KEYS/BIN_COLORS/
+  binRect 一字不动）与 Game.input = {}; 占位；② 用 node 冒烟测试模拟浏览器全局环境按
+  index.html 顺序加载三模块，断言对象与方法齐全并实际调用 draw/spawnJudge/offset/press，
+  全部通过；③ 教训入册：改完代码必须双击 index.html 开页面按 F12 过一遍控制台，
+  静态检查不能替代运行验证；解决合并冲突禁用整文件重写，用 git checkout --ours 精确恢复。
