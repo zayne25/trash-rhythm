@@ -55,9 +55,47 @@
   负 t 时网格与呼吸均正确；
   ③ render 里不调 fx.draw，把“反馈绘制归属”列为联调议题留组长裁决。
 
-## 阶段四：实现 —— effects.js / input.js（待填）
+## 阶段四：实现 —— effects.js / input.js
 
-（待填）
+**11月17日 · 实现 effects.js 判定反馈特效**
+
+- 提示词：
+  “实现 js/effects.js（自维护效果列表，由 main.js 每帧调 update(dt)/draw）：spawnJudge(x,y,result)
+  生成扩散圆环（半径10→46、0.35秒淡出、描边4px，颜色用 COLOR 表）+ 上浮文字（LABEL 表文案，
+  22px 加粗，0.8秒上浮40px淡出）；perfect 时追加 8 个粒子沿放射方向飞散；miss/wrongBin 时触发
+  震屏（0.3秒、幅度8px）；spawnTap(bin) 在对应桶中心画一个灰色小圆环表示空按；update(dt) 累加
+  e.t 并移除过期效果；offset() 汇总所有 shake 效果返回 {dx,dy}，render.js 每帧开头会
+  ctx.translate(offset().dx, offset().dy)。特效颜色已在浅色底上验证过对比度，直接使用 COLOR 表。”
+- AI 输出的问题：
+  ① 初版 drawRing 里留了一个无意义的 R1() 占位函数包装 RING.r1，纯属多余抽象，读代码的人会
+  误以为有特殊含义；② 提示词说“render.js 每帧开头会 translate(offset)”，检查后发现昨天写的
+  render.js 其实还没有这一行，AI 只按提示词照做而没有指出契约与现状的差距；③ 若 translate
+  放在最开头，震屏时背景会平移导致画布边缘露底色。
+- 我的修改：
+  ① 删掉 R1()，直接引用 RING.r1；② 补齐 render.js 的 draw(t)：背景先画（不参与震屏），
+  再 save → translate(fx.offset()) → 网格/判定线/音符/桶 → restore；③ 两文件同属乙名下，
+  一次改动闭环，未触碰他人文件。
+
+**11月17日 · 实现 input.js 三端统一输入入口**
+
+- 提示词：
+  “实现 js/input.js：press(bin) 是统一入口——scene 不是 playing 直接 return；记录
+  state.pressedBin=i、state.pressedAt=performance.now()（这两个只供 render 高亮用，不参与判定）；
+  调 Game.judge.press(bin, Game.audio.getTime())，返回 null 时调 Game.fx.spawnTap(bin)。init() 里：
+  ① keydown 监听——e.repeat 忽略，Escape/KeyP 调 Game.main.togglePause()，KEYS 表命中
+  （KeyD/KeyF/KeyJ/KeyK 对应 0/1/2/3）时 preventDefault 并 press；② canvas pointerdown 监听——
+  用 getBoundingClientRect 把 clientX/Y 换算成 960×640 逻辑坐标，命中 Game.render.binRect(i)
+  区域就 press(i)，用 pointerdown 天然兼容鼠标和触屏。”
+- AI 输出的问题：
+  ① 初版 keydown / pointerdown 监听器用箭头函数写、里面却用了 this.KEYS / this.press——箭头
+  函数不绑定 this，运行时 this 指向 window，整个键盘输入会静默失效（且不报错，最难排查）；
+  ② pointerdown 初版直接拿 e.clientX 判断，没按 getBoundingClientRect 缩放——canvas 被 CSS
+  拉伸（base.css 里 #stage 是 width:100%）时点击位置全部偏移；③ press 里直接读 Game.state
+  未判空，menu 场景下 state 只有 {scene:'menu'}，虽然不会崩但链路上有隐患。
+- 我的修改：
+  ① 监听器内统一改成显式 Game.input.KEYS / Game.input.press，不依赖 this 绑定；② 加 toLogical()
+  帮助函数，按 960/rect.width、640/rect.height 比例换算后再用 hitBin() 遍历 binRect 判定；
+  ③ press 开头加 st 判空，与 render.js 的防御写法保持一致。
 
 ## 阶段五：联调与调试（待填）
 
