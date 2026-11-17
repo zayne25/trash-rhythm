@@ -155,13 +155,17 @@ window.Game = window.Game || {};
     draw(t) {
       if (!palette) loadPalette();
       const ctx = Game.canvas.getContext('2d');
-      drawBackground(ctx);
+      drawBackground(ctx); // 背景不参与震屏，避免露边
       const st = Game.state;
       if (!st || !st.level) return; // 菜单等场景只画背景
+      ctx.save();
+      const off = Game.fx.offset(); // 震屏：miss/wrongBin 时整体平移
+      ctx.translate(off.dx, off.dy);
       drawGrid(ctx, t, st.level);
       drawJudgeLine(ctx, t, st.level.bpm);
       drawNotes(ctx, t, st.level.speed);
       drawBins(ctx, st);
+      ctx.restore();
     },
   });
 })();
