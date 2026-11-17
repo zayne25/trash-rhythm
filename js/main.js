@@ -13,13 +13,20 @@ window.Game = window.Game || { state: null };
   cv.height = Game.render.H * DPR;
   const ctx = cv.getContext('2d');
 
-  // ---- 主循环（rAF）：scene === 'playing' 时运行 ----
-  let rafId = null;
+  // ---- 主循环：优先 rAF；某些嵌入式预览面板会冻结 rAF，800ms 未回调则自动降级为定时器 ----
+  let running = false;      // 循环是否在跑（暂停/结算时置 false）
+  let useTimer = false;     // 是否已降级为 setTimeout 驱动
   let lastFrame = 0;
 
-  function loop(now) {
+  function schedule() {
+    if (!running) return;
+    if (useTimer) setTimeout(() => frame(performance.now()), 16);
+    else requestAnimationFrame(frame);
+  }
+
+  function frame(now) {
     const st = Game.state;
-    if (!st || st.scene !== 'playing') { rafId = null; return; } // 暂停/结算时自然停摆
+    if (!st || st.scene !== 'playing') { running = false; return; } // 暂停/结算时自然停摆
 
     // dt 限幅 50ms：切后台回来不会让特效瞬间放完
     const dt = Math.min((now - lastFrame) / 1000, 0.05);
@@ -40,13 +47,23 @@ window.Game = window.Game || { state: null };
     const lastHit = notes.length ? notes[notes.length - 1].hitTime : 0;
     if (st.judged >= notes.length && t > lastHit + 0.6) { endRun(true); return; }
 
-    rafId = requestAnimationFrame(loop);
+    schedule();
   }
 
   function startLoop() {
+    if (running) return;
+    running = true;
     lastFrame = performance.now();
-    if (rafId === null) rafId = requestAnimationFrame(loop);
+
+    let fired = false;
+    requestAnimationFrame((ts) => { fired = true; if (running) frame(ts); });
+    // 看门狗：预览面板/后台标签页可能完全不派发 rAF，此时改用定时器，保证画面照样出
+    setTimeout(() => {
+      if (!fired && running && !useTimer) { useTimer = true; frame(performance.now()); }
+    }, 800);
   }
+
+  function stopLoop() { running = false; }
 
   // ---- 判定回调：所有视觉/听觉反馈统一在这里分发（judge 纯逻辑，不碰 DOM）----
   function onJudge(ev) {
@@ -90,6 +107,7 @@ window.Game = window.Game || { state: null };
 
   // ---- 结算：audio 停排、场景切 result，数值由 ui.showResult 读取 ----
   function endRun(cleared) {
+    stopLoop();
     Game.audio.stop();
     Game.state.scene = 'result';             // 主循环下帧自然停
     Game.ui.showResult();
@@ -116,6 +134,7 @@ window.Game = window.Game || { state: null };
     },
 
     backToMenu() {
+      stopLoop();
       if (Game.state && (Game.state.scene === 'playing' || Game.state.scene === 'paused')) {
         Game.audio.stop();
       }
