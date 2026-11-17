@@ -118,19 +118,45 @@
     </div>
   </div>
 
+  <!-- 错误可视化（丙）：任何脚本报错直接红条显示在页面顶部，不用开 F12 也能截图定位 -->
+  <script>
+    (function () {
+      function show(msg) {
+        var d = document.getElementById('err-bar');
+        if (!d) {
+          d = document.createElement('div');
+          d.id = 'err-bar';
+          d.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;background:#dc2626;color:#fff;font:13px/1.7 Consolas,monospace;padding:10px 16px;white-space:pre-wrap;max-height:40vh;overflow:auto';
+          document.body.appendChild(d);
+        }
+        d.textContent += '⚠ ' + msg + '\n';
+      }
+      window.addEventListener('error', function (e) {
+        var f = (e.filename || '').split('/').pop();
+        show(e.message + (f ? '  @ ' + f + ':' + e.lineno : ''));
+      });
+      window.addEventListener('unhandledrejection', function (e) {
+        show('Promise: ' + (e.reason && e.reason.message ? e.reason.message : e.reason));
+      });
+      window.__buildTag = 'v2-20261117';
+      console.log('[build] ' + window.__buildTag);
+    })();
+  </script>
+
   <!-- 数据（丙）：用 JS 而非 JSON，保证双击 index.html（file://）也能加载 -->
-  <script src="data/trash.js"></script>
-  <script src="data/levels.js"></script>
+  <!-- ?v= 版本号用于强制刷新浏览器缓存，每次改动 JS 后把 v 加一 -->
+  <script src="data/trash.js?v=2"></script>
+  <script src="data/levels.js?v=2"></script>
 
   <!-- 模块（加载顺序不可调整：storage → audio → chart → judge → fx → render → input → ui → main） -->
-  <script src="js/storage.js"></script>
-  <script src="js/audio.js"></script>
-  <script src="js/chart.js"></script>
-  <script src="js/judge.js"></script>
-  <script src="js/effects.js"></script>
-  <script src="js/render.js"></script>
-  <script src="js/input.js"></script>
-  <script src="js/ui.js"></script>
-  <script src="js/main.js"></script>
+  <script src="js/storage.js?v=2"></script>
+  <script src="js/audio.js?v=2"></script>
+  <script src="js/chart.js?v=2"></script>
+  <script src="js/judge.js?v=2"></script>
+  <script src="js/effects.js?v=2"></script>
+  <script src="js/render.js?v=2"></script>
+  <script src="js/input.js?v=2"></script>
+  <script src="js/ui.js?v=2"></script>
+  <script src="js/main.js?v=2"></script>
 </body>
 </html>
