@@ -1,6 +1,7 @@
 // js/main.js —— 入口与状态机【组长独占，其他成员禁止修改】
 // 状态机：menu → playing ⇄ paused → result → menu / retry
-window.Game = { state: null };
+// ★必须用 ||：main.js 在所有模块之后加载，无条件赋值会把 audio/chart/judge/fx/render/input/ui/storage 全部冲掉
+window.Game = window.Game || { state: null };
 
 (function () {
   const cv = document.getElementById('stage');

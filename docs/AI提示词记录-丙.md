@@ -59,17 +59,27 @@
   再 setTimeout；③ 先读 oldBest 再 set，用 `st.score > oldBest` 判断。另用 node 模拟
   localStorage 逐项验证：低分不写入、无记录返回 0、隐私模式异常静默降级。
 
-## 阶段四：组装联调（待填）
+## 阶段四：组装联调
 
-（待填）
+**11月17日 · 修复 main.js 全局命名空间被重置（点关卡无反应的根因）**
 
-## 阶段五：部署与文档（待填）
-
-（待填）
-
-## 阶段四：组装联调（待填）
-
-（待填）
+- 提示词（组员乙发现并反馈）：
+  "main.js 第 3 行 window.Game = { state: null }; 是无条件赋值，而 main.js 加载在所有
+  模块最后，会把 audio/chart/judge/fx/render/input/ui/storage 全部冲掉——连锁导致它
+  自己末尾的 Game.ui.init() 抛 TypeError，关卡卡片永远绑定不上事件。这是'点关卡进不去'
+  的真正原因。改成 window.Game = window.Game || { state: null }; 或挪到所有模块之前即可。"
+- AI 输出的问题：
+  写骨架时 main.js 用 `window.Game = { state: null }` 做"初始化"，忽略了 index.html 中
+  main.js 是**最后一个**加载的脚本（第 134 行），此时 Game 已存在且装着九个模块。无条件
+  赋值把全局命名空间整体重置，前序模块全部丢失，随后 Game.ui.init() / Game.input.init()
+  立即抛 TypeError，脚本中断，所以界面能显示（HTML+CSS）但所有交互失效。
+- 我的修改：
+  改为 `window.Game = window.Game || { state: null };`（保留兜底初始化，不覆盖已有对象），
+  并在行尾注释写明原因防止回退。验证：刷新页面控制台零报错，点关卡卡片能进入
+  TODO(main): newRun 分支——证明 ui.init() 已成功执行、事件已绑定。
+  根因复盘：与"乙合并冲突时删掉 render.js 冻结常量块"属同类问题——**骨架代码被当作
+  "可随意重写的草稿"而不是"契约的一部分"**。此类 bug 语法检查查不出（node --check 通过），
+  只有真正在浏览器里打开页面才会暴露，已把"改完必须开页面看控制台"写进团队约定。
 
 ## 阶段五：部署与文档（待填）
 
