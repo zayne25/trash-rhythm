@@ -2,22 +2,65 @@
 // 职责：按关卡配置在节拍网格上生成音符（相对时间），开局时绑定绝对时间。
 window.Game = window.Game || {};
 
-Game.chart = {
-  // 生成谱面。notes 必须按 offset 升序（judge.js 依赖此顺序做剪枝）。
-  // level 字段见 data/levels.js：bpm / duration / step(相邻音符节拍间隔) / density(生成概率) / minGap(最小间隔秒)
-  generate(level, pool) {
-    const notes = [];
-    // TODO(甲):
-    //   const spb = 60 / level.bpm;
-    //   从 level.leadIn(建议 2 拍) 遍历到 level.duration，步长 level.step
-    //   Math.random() > level.density → 跳过；与上一颗间隔 < level.minGap → 跳过
-    //   从 pool 随机取垃圾，push { id, offset, hitTime:0, bin, trash, x, judged:false, result:null }
-    //   x = 120 + Math.random() * 720（下落横坐标，注意避开两侧）
-    return notes;
-  },
+Game.chart = (function () {
+  const LEAD_IN_BEATS = 2;   // 前奏 2 拍：与 audio 的 2 秒准备期配合，开局不立刻掉音符
+  const X_MIN = 120;         // 下落横坐标范围（避开屏幕两侧）
+  const X_SPAN = 720;        // 120 ~ 840
 
-  // 开局绑定绝对时间（main.js 在 audio.start() 之后调用）
-  attach(notes, startTime) {
-    // TODO(甲): for (const n of notes) n.hitTime = startTime + n.offset;
-  },
-};
+  // 从垃圾池随机取一条（池为空时按关卡难度过滤 Game.TRASH 兜底，避免崩）
+  function pickTrash(pool, level) {
+    let list = pool;
+    if (!list || !list.length) {
+      list = Game.TRASH.filter(function (item) {
+        return item.diff <= level.diff;
+      });
+    }
+    return list[Math.floor(Math.random() * list.length)];
+  }
+
+  return {
+    // 生成谱面。notes 必须按 offset 升序（judge.js 依赖此顺序做剪枝）。
+    // level 字段见 data/levels.js：bpm / duration / step(相邻音符节拍间隔) / density(生成概率) / minGap(最小间隔秒)
+    generate(level, pool) {
+      const notes = [];
+      const spb = 60 / level.bpm;          // 一拍秒数
+      const stepSec = level.step * spb;    // 网格点间隔（秒）
+      const leadInSec = LEAD_IN_BEATS * spb;
+      let lastOffset = -Infinity;
+
+      // 按网格序号推进：offset 用乘法一次算出，避免浮点累加漂移
+      for (let i = 0; ; i++) {
+        const offset = leadInSec + i * stepSec;
+        if (offset > level.duration) break;
+
+        // 概率密度过滤：密度越低谱面越稀
+        if (Math.random() > level.density) continue;
+        // 最小间隔过滤：防止相邻音符密到不可读
+        if (offset - lastOffset < level.minGap) continue;
+
+        const trash = pickTrash(pool, level);
+        notes.push({
+          id: notes.length,
+          offset: offset,
+          hitTime: 0,                                    // 由 attach() 绑定
+          bin: trash.bin,
+          trash: trash,
+          x: X_MIN + Math.random() * X_SPAN,
+          judged: false,
+          result: null,
+        });
+        lastOffset = offset;
+      }
+
+      // 网格顺序推进，notes 天然按 offset 升序（judge 依赖，勿打乱）
+      return notes;
+    },
+
+    // 开局绑定绝对时间（main.js 在 audio.start() 之后调用）
+    attach(notes, startTime) {
+      for (let i = 0; i < notes.length; i++) {
+        notes[i].hitTime = startTime + notes[i].offset;
+      }
+    },
+  };
+})();
