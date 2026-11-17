@@ -61,6 +61,28 @@
 
 ## 阶段四：组装联调
 
+**11月17日 · 任务3：main.js 组装（开局流程 / rAF 主循环 / 状态机）**
+
+- 提示词：
+  "阅读 ARCHITECTURE.md 契约第 3/5/6 节与 ui.js/storage.js 实际接口，实现 main.js：
+  newRun 按契约顺序组装（取关卡→diff 过滤垃圾池→chart.generate→audio.start→chart.attach→
+  初始化 state→ui.startLevel+启动主循环）；rAF 主循环（audio.getTime 取时→judge.update
+  自动 miss→fx.update→setTransform 后 render.draw→fx.draw→ui.updateHUD→结束判定：
+  lives≤0 失败结算、全部判完且 t>最后 hitTime+0.6 通关结算）；togglePause（audio
+  suspend/resume + ui.showPause）；backToMenu/retry；canvas 按 devicePixelRatio 放大
+  BackingStore，绘制仍用 960×640 逻辑坐标。"
+- AI 输出的问题：
+  ① 初版漏了 state.maxCombo 字段（结算页 #result-combo 显示 undefined——ui.showResult
+  读它但 judge 只维护 combo）；② dt 未限幅，切后台再回来特效会"瞬移"；③ 主循环每帧
+  没重置 setTransform，上一帧 render 内部 save/restore 失配时会累积震屏偏移。
+- 我的修改：
+  ① 在 onJudge 回调里记账 maxCombo（组装层职责，不侵入 judge）；② dt = min(dt, 50ms)
+  限幅；③ 每帧开头 setTransform(DPR,0,0,DPR,0,0)。验证：node stub DOM/AudioContext
+  做全流程模拟——开局生成 74 颗音符、全判定 score=10200、主循环 100 帧无崩、暂停/恢复
+  状态机正确、结算页标题/评级/分数/连击渲染正确、wrongBin 弹窗带 cat-N 着色且扣命
+  lives 3→2、返回菜单/重开一局正常。另发现：audio 的 BGM 调度器用 setInterval，node
+  测完进程不退出是正常现象（浏览器无此问题），测试脚本需显式退出。
+
 **11月17日 · 修复 main.js 全局命名空间被重置（点关卡无反应的根因）**
 
 - 提示词（组员乙发现并反馈）：

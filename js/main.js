@@ -7,34 +7,127 @@ window.Game = window.Game || { state: null };
   const cv = document.getElementById('stage');
   Game.canvas = cv;
 
-  // TODO(组长): 按 devicePixelRatio 缩放画布（逻辑分辨率固定 960×640，见 ARCHITECTURE.md 第 7 节）
+  // 画布按 devicePixelRatio 放大BackingStore，绘制仍用 960×640 逻辑坐标（ARCHITECTURE 第 7 节）
+  const DPR = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Game.render.W * DPR;
+  cv.height = Game.render.H * DPR;
+  const ctx = cv.getContext('2d');
 
-  Game.state = { scene: 'menu' };
+  // ---- 主循环（rAF）：scene === 'playing' 时运行 ----
+  let rafId = null;
+  let lastFrame = 0;
 
-  // TODO(组长): 实现开局流程
-  // newRun(levelIdx) 步骤：
-  //   1. 取 Game.LEVELS[levelIdx]，按 level.diff 过滤 Game.TRASH 得 pool
-  //   2. notes = Game.chart.generate(level, pool)
-  //   3. startTime = Game.audio.start(level)
-  //   4. Game.chart.attach(notes, startTime)
-  //   5. 初始化 state（score/combo/lives/counts/onJudge 等，字段见 ARCHITECTURE.md 第 3 节）
-  //   6. Game.ui.startLevel(levelIdx)，启动 rAF 主循环
+  function loop(now) {
+    const st = Game.state;
+    if (!st || st.scene !== 'playing') { rafId = null; return; } // 暂停/结算时自然停摆
+
+    // dt 限幅 50ms：切后台回来不会让特效瞬间放完
+    const dt = Math.min((now - lastFrame) / 1000, 0.05);
+    lastFrame = now;
+
+    const t = Game.audio.getTime();          // ★唯一时间源
+    Game.judge.update(t);                    // 超时自动 miss（含扣命，触发 onJudge）
+    Game.fx.update(dt);
+
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);  // 每帧重置，防止上一帧 save/restore 残留
+    Game.render.draw(t);                     // 场景（内部含震屏偏移）
+    Game.fx.draw(ctx);                       // 特效叠在场景之上
+    Game.ui.updateHUD();
+
+    // 结束判定：生命耗尽 → 失败结算；全部判完且过尾音 0.6s → 通关结算
+    const notes = st.notes;
+    if (st.lives <= 0) { endRun(false); return; }
+    const lastHit = notes.length ? notes[notes.length - 1].hitTime : 0;
+    if (st.judged >= notes.length && t > lastHit + 0.6) { endRun(true); return; }
+
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function startLoop() {
+    lastFrame = performance.now();
+    if (rafId === null) rafId = requestAnimationFrame(loop);
+  }
+
+  // ---- 判定回调：所有视觉/听觉反馈统一在这里分发（judge 纯逻辑，不碰 DOM）----
+  function onJudge(ev) {
+    const st = Game.state;
+    Game.audio.sfx(ev.result);
+    Game.fx.spawnJudge(ev.note.x, Game.render.JUDGE_Y, ev.result);
+    if (ev.result === 'wrongBin') Game.ui.popup(ev.note, ev.result); // 分类错才弹知识点
+    // 最大连击：apply 先更新 combo 再回调，这里顺势记账（供结算页显示）
+    if ((ev.result === 'perfect' || ev.result === 'good') && st.combo > st.maxCombo) {
+      st.maxCombo = st.combo;
+    }
+  }
+
+  // ---- 开局流程（ARCHITECTURE 第 6 节规定的顺序）----
+  function newRun(levelIdx) {
+    const level = Game.LEVELS[levelIdx];
+    const pool = Game.TRASH.filter((item) => item.diff <= level.diff);
+    const notes = Game.chart.generate(level, pool);
+    const startTime = Game.audio.start(level);
+    Game.chart.attach(notes, startTime);     // 相对 offset → 绝对 hitTime
+
+    Game.state = {
+      scene: 'playing',
+      levelIdx: levelIdx,
+      level: level,
+      notes: notes,
+      score: 0,
+      combo: 0,
+      maxCombo: 0,
+      lives: 3,
+      judged: 0,
+      counts: { perfect: 0, good: 0, bad: 0, miss: 0, wrongBin: 0 },
+      pressedBin: null,                      // 仅供 render 按下高亮（input 写、render 读）
+      pressedAt: null,
+      onJudge: onJudge,
+    };
+
+    Game.ui.startLevel(levelIdx);
+    startLoop();
+  }
+
+  // ---- 结算：audio 停排、场景切 result，数值由 ui.showResult 读取 ----
+  function endRun(cleared) {
+    Game.audio.stop();
+    Game.state.scene = 'result';             // 主循环下帧自然停
+    Game.ui.showResult();
+    return cleared;
+  }
+
   Game.main = {
-    newRun(levelIdx) { console.log('TODO(main): newRun', levelIdx); },
+    newRun: newRun,
 
-    // TODO(组长): Esc/P 暂停 = Game.audio.pause()/resume() + Game.ui.showPause()
-    togglePause() {},
-    backToMenu() {},
-    retry() {},
+    // Esc/P 或按钮：playing ⇄ paused，音频时钟 suspend/resume 零漂移
+    togglePause() {
+      const st = Game.state;
+      if (!st || (st.scene !== 'playing' && st.scene !== 'paused')) return;
+      if (st.scene === 'playing') {
+        st.scene = 'paused';
+        Game.audio.pause();
+        Game.ui.showPause(true);
+      } else {
+        st.scene = 'playing';
+        Game.audio.resume();
+        Game.ui.showPause(false);
+        startLoop();                          // 暂停期间 rAF 已停，恢复要重启
+      }
+    },
+
+    backToMenu() {
+      if (Game.state && (Game.state.scene === 'playing' || Game.state.scene === 'paused')) {
+        Game.audio.stop();
+      }
+      Game.state = { scene: 'menu' };
+      Game.ui.showScreen('menu');
+    },
+
+    retry() {
+      const st = Game.state;
+      newRun(st && st.levelIdx !== undefined ? st.levelIdx : 0);
+    },
   };
-
-  // TODO(组长): rAF 主循环（playing 时）：
-  //   const t = Game.audio.getTime();
-  //   Game.judge.update(t);          // 自动漏接
-  //   Game.fx.update(dt);
-  //   Game.render.draw(t);           // 需先 ctx.setTransform(dpr,0,0,dpr,0,0)
-  //   Game.ui.updateHUD();
-  //   结束判定：全部 judged 且 t > 最后一个 hitTime + 0.6 → showResult；lives<=0 → endRun(false)
 
   Game.ui.init();
   Game.input.init();
