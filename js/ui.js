@@ -47,6 +47,23 @@ Game.ui = {
     document.getElementById('hud-progress').style.width = '0%';
   },
 
+  // 开局倒计时提示：READY（1.6s）→ GO!（0.8s）→ 自动隐藏。
+  // 时间轴与甲的模块对齐：audio 2 秒准备期 + chart 前奏 2 拍（第1关约 1.2s），
+  // 第一颗垃圾约在开局 3.2s 后落线，GO! 消失时正好开始有垃圾进入屏幕。
+  // 连续重开时先清掉上一局的定时器，防止提示错拍残留。
+  showReadyGo() {
+    const el = document.getElementById('ready-go');
+    clearTimeout(this._rgT1);
+    clearTimeout(this._rgT2);
+    el.classList.remove('hidden', 'go');
+    el.textContent = 'READY';
+    this._rgT1 = setTimeout(() => {
+      el.textContent = 'GO!';
+      el.classList.add('go');
+      this._rgT2 = setTimeout(() => el.classList.add('hidden'), 800);
+    }, 1600);
+  },
+
   // 每帧刷新：#hud-score / #hud-combo（≥2 连击显示 "N 连击 ×倍率"）/
   //           #hud-lives（'♥'.repeat(lives) + '♡'.repeat(3-lives)）/ #hud-progress 宽度%
   updateHUD() {

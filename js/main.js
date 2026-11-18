@@ -38,6 +38,7 @@ window.Game = window.Game || { state: null };
 
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);  // 每帧重置，防止上一帧 save/restore 残留
     Game.render.draw(t);                     // 场景（内部含震屏偏移）
+    drawSpawnHints(ctx, t, st.notes, st.level.speed); // 出生前提示箭头
     Game.fx.draw(ctx);                       // 特效叠在场景之上
     Game.ui.updateHUD();
 
@@ -64,6 +65,47 @@ window.Game = window.Game || { state: null };
   }
 
   function stopLoop() { running = false; }
+
+  // ---- 出生前提示：垃圾还没进入屏幕时，在其落点 x 的顶部画一个下指箭头 ----
+  // 窗口 = 瓦片进入屏幕前 1.5 秒；越接近出现时刻越亮，瓦片露头后箭头消失（交给瓦片本身）。
+  // 注：本应属于 render.js（乙），组装期临时放在 main.js，待乙重构时挪入。
+  const HINT = { pre: 1.5, y: 26, half: 9 };
+  let _hintColor = '';
+  function hintColor() {
+    if (!_hintColor) {
+      _hintColor = (getComputedStyle(document.documentElement)
+        .getPropertyValue('--accent') || '#3b82f6').trim();
+    }
+    return _hintColor;
+  }
+  function drawSpawnHints(ctx, t, notes, speed) {
+    const visibleAt = (Game.render.JUDGE_Y + 40) / speed; // 距落线多少秒时瓦片开始进入屏幕
+    const c = hintColor();
+    ctx.save();
+    for (const n of notes) {
+      if (n.judged) continue;
+      const dtn = n.hitTime - t;
+      if (dtn <= visibleAt || dtn > visibleAt + HINT.pre) continue; // 只在"即将出现"窗口显示
+      const near = 1 - (dtn - visibleAt) / HINT.pre; // 0→1，越接近出现越亮
+      ctx.globalAlpha = 0.2 + 0.8 * near;
+      ctx.fillStyle = c;
+      // 下指箭头
+      ctx.beginPath();
+      ctx.moveTo(n.x, HINT.y + 7);
+      ctx.lineTo(n.x - HINT.half, HINT.y - 5);
+      ctx.lineTo(n.x + HINT.half, HINT.y - 5);
+      ctx.closePath();
+      ctx.fill();
+      // 下方竖线：指向即将出现的位置，长度随接近缩短
+      ctx.strokeStyle = c;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(n.x, HINT.y + 12);
+      ctx.lineTo(n.x, HINT.y + 12 + 18 * (1 - near));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
 
   // ---- 判定回调：所有视觉/听觉反馈统一在这里分发（judge 纯逻辑，不碰 DOM）----
   function onJudge(ev) {
@@ -102,6 +144,7 @@ window.Game = window.Game || { state: null };
     };
 
     Game.ui.startLevel(levelIdx);
+    Game.ui.showReadyGo();
     startLoop();
   }
 
