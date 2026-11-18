@@ -3,11 +3,9 @@
 window.Game = window.Game || {};
 
 Game.chart = (function () {
-  // 组长热修 2026-11-18（甲确认时请知悉）：2 拍 → 5 拍。
-  // 原因：垃圾从屏幕顶端落到判定线需 ~2.1~2.5s（随速度），前奏只有 2 拍(1.2s)时
-  // 第一颗垃圾在 READY 倒计时期间就已进入屏幕。改为 5 拍后：READY/GO 播完(2.4s)
-  // 的瞬间第一颗垃圾恰好从顶端出现，倒计时画面干净、节奏清晰。
-  const LEAD_IN_BEATS = 5;   // 前奏 5 拍：READY/GO 播完时第一颗垃圾恰好进入屏幕
+  // 前奏 2 拍（契约值）：READY/GO 提示出现后约 0.6s，第一颗垃圾就从屏幕顶端滑入，
+  // 提示与垃圾下落之间没有空等。曾试过 5 拍（等倒计时播完再落），但用户反馈等待太长，已恢复。
+  const LEAD_IN_BEATS = 2;   // 前奏 2 拍：提示出现后垃圾立即开始下落
   const X_MIN = 120;         // 下落横坐标范围（避开屏幕两侧）
   const X_SPAN = 720;        // 120 ~ 840
 
@@ -60,10 +58,14 @@ Game.chart = (function () {
       return notes;
     },
 
-    // 开局绑定绝对时间（main.js 在 audio.start() 之后调用）
-    attach(notes, startTime) {
+    // 开局绑定时间（main.js 在 audio.start() 之后调用）
+    // ★组长热修 2026-11-18（甲确认时请知悉）：不再加 startTime，hitTime 必须与
+    // audio.getTime() 同基准（相对时钟起点）。否则 dtn = (startTime+offset) - (currentTime-startTime)
+    // 会多算 2×startTime：首颗垃圾到线时间被推迟，且 startTime 随页面打开时长增长 →
+    // 越到后面等待越久（重开一局尤其明显）。改后 hitTime = offset，与 BGM 节拍严格对齐。
+    attach(notes) {
       for (let i = 0; i < notes.length; i++) {
-        notes[i].hitTime = startTime + notes[i].offset;
+        notes[i].hitTime = notes[i].offset;
       }
     },
   };

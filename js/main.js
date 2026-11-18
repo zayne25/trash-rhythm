@@ -125,7 +125,7 @@ window.Game = window.Game || { state: null };
     const pool = Game.TRASH.filter((item) => item.diff <= level.diff);
     const notes = Game.chart.generate(level, pool);
     const startTime = Game.audio.start(level);
-    Game.chart.attach(notes, startTime);     // 相对 offset → 绝对 hitTime
+    Game.chart.attach(notes);                // hitTime 与 audio.getTime() 同基准（相对时钟起点）
 
     Game.state = {
       scene: 'playing',
