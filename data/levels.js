@@ -11,7 +11,7 @@
 window.Game = window.Game || {};
 
 Game.LEVELS = [
-  { name: '第 1 关 · 环保新人', bpm: 100, speed: 220, duration: 50, step: 1,   density: 0.85, minGap: 0.45, diff: 1 },
-  { name: '第 2 关 · 分类能手', bpm: 118, speed: 260, duration: 60, step: 0.5, density: 0.60, minGap: 0.40, diff: 2 },
-  { name: '第 3 关 · 环保大师', bpm: 128, speed: 300, duration: 70, step: 0.5, density: 0.75, minGap: 0.34, diff: 3 },
+  { name: '第 1 关 · 环保新人', bpm: 100, speed: 170, duration: 50, step: 1,   density: 0.85, minGap: 0.45, diff: 1 },
+  { name: '第 2 关 · 分类能手', bpm: 118, speed: 200, duration: 60, step: 0.5, density: 0.60, minGap: 0.40, diff: 2 },
+  { name: '第 3 关 · 环保大师', bpm: 128, speed: 230, duration: 70, step: 0.5, density: 0.75, minGap: 0.34, diff: 3 },
 ];
