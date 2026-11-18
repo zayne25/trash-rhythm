@@ -115,7 +115,9 @@ Game.render = {
     ctx.textBaseline = 'middle';
     for (const n of Game.state.notes || []) {
       const dtn = n.hitTime - t;
-      if (dtn > 2.2) break;            // 谱面按 offset 升序，后面更远，直接截断
+      // 组长热修 2026-11-18（乙重构时请吸收本行）：绘制窗口不能写死 2.2s——
+      // 必须随 speed 换算全屏行程，否则速度调慢后垃圾会在半空凭空出现而非从顶端滑入
+      if (dtn > (R.JUDGE_Y + 40) / speed) break; // 谱面按 offset 升序，后面更远，直接截断
       if (n.judged) continue;          // 已判定的反馈交给 fx
       const y = R.JUDGE_Y - dtn * speed;
       if (y < -30) continue;           // 还没进入可视区
