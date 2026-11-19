@@ -3,9 +3,8 @@
 window.Game = window.Game || {};
 
 Game.chart = (function () {
-  // 前奏 2 拍（契约值）：READY/GO 提示出现后约 0.6s，第一颗垃圾就从屏幕顶端滑入，
-  // 提示与垃圾下落之间没有空等。曾试过 5 拍（等倒计时播完再落），但用户反馈等待太长，已恢复。
-  const LEAD_IN_BEATS = 2;   // 前奏 2 拍：提示出现后垃圾立即开始下落
+  // GO! 提示消失的时刻（与 ui.js 的 showReadyGo 时间轴一致：READY 1.6s + GO 0.8s）
+  const GO_END = 2.4;
   const X_MIN = 120;         // 下落横坐标范围（避开屏幕两侧）
   const X_SPAN = 720;        // 120 ~ 840
 
@@ -22,24 +21,53 @@ Game.chart = (function () {
 
   return {
     // 生成谱面。notes 必须按 offset 升序（judge.js 依赖此顺序做剪枝）。
-    // level 字段见 data/levels.js：bpm / duration / step(相邻音符节拍间隔) / density(生成概率) / minGap(最小间隔秒)
+    // level 字段见 data/levels.js：bpm / duration / step(相邻音符节拍间隔) /
+    //   density(生成概率) / minGap(最小间隔秒) / count(可选，固定音符数量，优先于 density)
     generate(level, pool) {
       const notes = [];
       const spb = 60 / level.bpm;          // 一拍秒数
       const stepSec = level.step * spb;    // 网格点间隔（秒）
-      const leadInSec = LEAD_IN_BEATS * spb;
-      let lastOffset = -Infinity;
 
-      // 按网格序号推进：offset 用乘法一次算出，避免浮点累加漂移
+      // ★组长调整 2026-11-19：前奏动态计算（原为固定 2 拍的 LEAD_IN_BEATS）。
+      // 瓦片从顶端到判定线需 550/speed 秒（全程可见时间），速度越慢越长——
+      // 固定 2 拍前奏时，慢速下第一颗垃圾在 READY 期间就已出现在半屏。
+      // 现在令第一颗垃圾恰好在 GO! 消失(2.4s)后从顶端进入：
+      //   hitTime0 = GO_END + 550/speed，再向上对齐到拍网格（保证不早于 GO 结束）。
+      const visibleAt = 550 / level.speed;
+      const leadInSec = Math.ceil((GO_END + visibleAt) / spb) * spb;
+
+      // 先收集所有可用网格点（offset 用乘法一次算出，避免浮点累加漂移）
+      const slots = [];
       for (let i = 0; ; i++) {
         const offset = leadInSec + i * stepSec;
         if (offset > level.duration) break;
+        slots.push(offset);
+      }
 
-        // 概率密度过滤：密度越低谱面越稀
-        if (Math.random() > level.density) continue;
-        // 最小间隔过滤：防止相邻音符密到不可读
-        if (offset - lastOffset < level.minGap) continue;
+      // 选取谱面偏移：
+      //   count 优先——按等间隔精确取 count 个网格点（教学关保证数量可预期，
+      //   不会因为随机密度出现"这局 11 颗、下局 26 颗"）；否则走密度随机 + 最小间隔。
+      let picked;
+      if (level.count > 0) {
+        const n = Math.min(level.count, slots.length);
+        const set = new Set();
+        for (let k = 0; k < n; k++) {
+          const idx = n === 1 ? 0 : Math.round((k * (slots.length - 1)) / (n - 1));
+          set.add(idx);
+        }
+        picked = Array.from(set).map((idx) => slots[idx]).sort((a, b) => a - b);
+      } else {
+        picked = [];
+        let lastOffset = -Infinity;
+        for (const offset of slots) {
+          if (Math.random() > level.density) continue;   // 概率密度过滤
+          if (offset - lastOffset < level.minGap) continue; // 最小间隔过滤
+          picked.push(offset);
+          lastOffset = offset;
+        }
+      }
 
+      for (const offset of picked) {
         const trash = pickTrash(pool, level);
         notes.push({
           id: notes.length,
@@ -51,7 +79,6 @@ Game.chart = (function () {
           judged: false,
           result: null,
         });
-        lastOffset = offset;
       }
 
       // 网格顺序推进，notes 天然按 offset 升序（judge 依赖，勿打乱）

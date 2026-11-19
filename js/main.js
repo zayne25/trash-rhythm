@@ -19,6 +19,7 @@ window.Game = window.Game || { state: null };
   let useTimer = false;     // 是否已降级为 setTimeout 驱动
   let lastFrame = 0;
   let guardTimer = 0;
+  let slowFrames = 0;       // 连续慢帧计数（rAF 被节流的检测）
 
   function schedule() {
     if (!running) return;
@@ -45,6 +46,12 @@ window.Game = window.Game || { state: null };
     // 可能为负，负 dt 会让特效时间倒流（e.t<0），effects 画环时 arc 半径为负直接抛异常，
     // 主循环中断 → 游戏中途冻结无法结算（11-19 联调实测定位）
     const dt = Math.max(0, Math.min((now - lastFrame) / 1000, 0.05));
+
+    // 自适应降级：某些预览面板把 rAF 节流到 0.4~0.5 秒一帧（偶发触发但极慢），
+    // 旧看门狗阈值救不了 → 画面只有 2fps，用户感知为"下落不顺滑"。
+    // 连续 3 帧间隔超 120ms 就判定 rAF 不可用，本局剩余时间改用 16ms 定时器（60fps）。
+    if (now - lastFrame > 120) slowFrames++; else slowFrames = 0;
+    if (slowFrames >= 3 && !useTimer) useTimer = true;
     lastFrame = now;
 
     const t = Game.audio.getTime();          // ★唯一时间源
