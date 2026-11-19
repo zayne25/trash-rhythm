@@ -103,11 +103,12 @@ window.Game = window.Game || {};
     const r = e.kind === 'tap'
       ? TAP.r0 + (TAP.r1 - TAP.r0) * p
       : RING.r0 + (RING.r1 - RING.r0) * p;
-    ctx.globalAlpha = 1 - p;
+    ctx.globalAlpha = Math.max(0, 1 - p);
     ctx.strokeStyle = e.color;
     ctx.lineWidth = RING.width;
     ctx.beginPath();
-    ctx.arc(e.x, e.y, r, 0, Math.PI * 2);
+    // 防御：特效时间异常（历史帧倒流）时半径不得为负，否则 arc 抛 IndexSizeError 打断主循环
+    ctx.arc(e.x, e.y, Math.max(r, 0.5), 0, Math.PI * 2);
     ctx.stroke();
   }
 
