@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>垃圾分类大作战</title>
-<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/base.css?v=9">
 </head>
 <body>
 
@@ -66,6 +66,8 @@
       </button>
     </div>
 
+    <p id="storage-note" class="storage-note hidden">⚠ 当前环境不支持本地存储，最高分仅在本次打开期间有效</p>
+
     <div class="help">
       <p>
         键位：<kbd class="k-0">D</kbd> 可回收 · <kbd class="k-1">F</kbd> 有害 ·
@@ -88,6 +90,7 @@
     <div class="hud-progress-track"><div id="hud-progress"></div></div>
     <div class="stage-wrap">
       <canvas id="stage" width="960" height="640"></canvas>
+      <div id="ready-go" class="ready-go hidden"></div>
       <div id="popup" class="popup hidden"></div>
       <div id="pause-overlay" class="overlay hidden">
         <div class="panel">
@@ -111,6 +114,7 @@
         <div><span>本关最高分</span><b id="result-best">0</b></div>
       </div>
       <p id="result-record" class="record hidden">🎉 新纪录！</p>
+      <div id="result-mistakes" class="mistakes hidden"></div>
       <div class="result-btns">
         <button id="btn-retry">再来一局</button>
         <button id="btn-back" class="btn-ghost">返回菜单</button>
@@ -145,18 +149,18 @@
 
   <!-- 数据（丙）：用 JS 而非 JSON，保证双击 index.html（file://）也能加载 -->
   <!-- ?v= 版本号用于强制刷新浏览器缓存，每次改动 JS 后把 v 加一 -->
-  <script src="data/trash.js?v=2"></script>
-  <script src="data/levels.js?v=2"></script>
+  <script src="data/trash.js?v=9"></script>
+  <script src="data/levels.js?v=9"></script>
 
   <!-- 模块（加载顺序不可调整：storage → audio → chart → judge → fx → render → input → ui → main） -->
-  <script src="js/storage.js?v=2"></script>
-  <script src="js/audio.js?v=2"></script>
-  <script src="js/chart.js?v=2"></script>
-  <script src="js/judge.js?v=2"></script>
-  <script src="js/effects.js?v=2"></script>
-  <script src="js/render.js?v=2"></script>
-  <script src="js/input.js?v=2"></script>
-  <script src="js/ui.js?v=2"></script>
-  <script src="js/main.js?v=2"></script>
+  <script src="js/storage.js?v=9"></script>
+  <script src="js/audio.js?v=9"></script>
+  <script src="js/chart.js?v=9"></script>
+  <script src="js/judge.js?v=9"></script>
+  <script src="js/effects.js?v=9"></script>
+  <script src="js/render.js?v=9"></script>
+  <script src="js/input.js?v=9"></script>
+  <script src="js/ui.js?v=9"></script>
+  <script src="js/main.js?v=9"></script>
 </body>
 </html>
