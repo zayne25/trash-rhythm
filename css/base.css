@@ -284,6 +284,26 @@ kbd {
 }
 .ready-go.hidden { display: none; }
 
+/* 结算页"答错回顾"：错题卡片纵向排列，可滚动，不撑爆结算面板 */
+.mistakes {
+  margin-top: 14px; padding-top: 10px;
+  border-top: 1px dashed var(--line);
+  max-height: 210px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 8px;
+  text-align: left; width: 100%;
+}
+.mistakes h3 { margin: 0 0 2px; font-size: 14px; text-align: center; color: var(--text); }
+.mistake-card {
+  background: var(--panel);
+  border: 1.5px solid var(--danger);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 12.5px; line-height: 1.7; color: var(--text);
+}
+.mistake-card .m-name { font-weight: bold; font-size: 14px; }
+.mistake-card .m-cat { font-weight: bold; }
+.mistake-card .m-tip { color: var(--muted, #64748b); font-size: 12px; margin-top: 2px; }
+
 /* 遮罩面板（暂停 / 结算） */
 .overlay {
   position: absolute; inset: 0;

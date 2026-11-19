@@ -112,7 +112,16 @@ window.Game = window.Game || { state: null };
     const st = Game.state;
     Game.audio.sfx(ev.result);
     Game.fx.spawnJudge(ev.note.x, Game.render.JUDGE_Y, ev.result);
-    if (ev.result === 'wrongBin') Game.ui.popup(ev.note, ev.result); // 分类错才弹知识点
+    // 分类错：不再弹知识点卡片（会遮挡下落物），只做轻量反馈（红圈/上浮文字/音效/扣命），
+    // 题目统一收进 st.mistakes，由结算页"答错回顾"集中展示
+    if (ev.result === 'wrongBin') {
+      st.mistakes.push({
+        icon: ev.note.trash.icon || '',
+        name: ev.note.trash.name,
+        bin: ev.note.bin,               // 该垃圾应投入的分类
+        tip: ev.note.trash.tip,
+      });
+    }
     // 最大连击：apply 先更新 combo 再回调，这里顺势记账（供结算页显示）
     if ((ev.result === 'perfect' || ev.result === 'good') && st.combo > st.maxCombo) {
       st.maxCombo = st.combo;
@@ -137,6 +146,7 @@ window.Game = window.Game || { state: null };
       maxCombo: 0,
       lives: 3,
       judged: 0,
+      mistakes: [],                          // 答错的题目（结算页集中回顾）
       counts: { perfect: 0, good: 0, bad: 0, miss: 0, wrongBin: 0 },
       pressedBin: null,                      // 仅供 render 按下高亮（input 写、render 读）
       pressedAt: null,

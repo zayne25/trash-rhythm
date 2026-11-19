@@ -126,6 +126,20 @@ Game.ui = {
       'hidden', !(cleared && st.score > oldBest)
     );
 
+    // 答错回顾：把本局所有分类错误的题目集中展示（游戏内已不再弹卡片）
+    const wrap = document.getElementById('result-mistakes');
+    const ms = st.mistakes || [];
+    wrap.classList.toggle('hidden', ms.length === 0);
+    wrap.innerHTML = ms.length
+      ? '<h3>📖 答错回顾（' + ms.length + ' 题）</h3>' + ms.map((m) =>
+        '<div class="mistake-card">'
+        + '<span class="m-name">' + (m.icon ? m.icon + ' ' : '') + m.name + '</span>'
+        + '　应投入：<span class="m-cat cat-' + m.bin + '">' + Game.render.BIN_NAMES[m.bin] + '</span>'
+        + '<div class="m-tip">' + m.tip + '</div>'
+        + '</div>'
+      ).join('')
+      : '';
+
     this.showScreen('result');
   },
 };
