@@ -13,23 +13,45 @@ window.Game = window.Game || { state: null };
   cv.height = Game.render.H * DPR;
   const ctx = cv.getContext('2d');
 
-  // ---- 主循环：优先 rAF；某些嵌入式预览面板会冻结 rAF，800ms 未回调则自动降级为定时器 ----
+  // ---- 主循环：优先 rAF；常驻看门狗保证"rAF 饿死"的环境（嵌入式预览/后台标签/
+  //      无头虚拟时间等）也能持续出帧并评估结束条件，否则会出现"音符判完却永不结算" ----
   let running = false;      // 循环是否在跑（暂停/结算时置 false）
   let useTimer = false;     // 是否已降级为 setTimeout 驱动
   let lastFrame = 0;
+  let guardTimer = 0;
+  let slowFrames = 0;       // 连续慢帧计数（rAF 被节流的检测）
 
   function schedule() {
     if (!running) return;
-    if (useTimer) setTimeout(() => frame(performance.now()), 16);
-    else requestAnimationFrame(frame);
+    if (useTimer) {
+      setTimeout(() => frame(performance.now()), 16);
+      return;
+    }
+    requestAnimationFrame(frame);
+    // 常驻看门狗：每帧布防。若 600ms 内 rAF 没能触发下一帧，就用定时器补一帧。
+    // 补帧时先查 lastFrame，避免和刚触发的 rAF 帧重复跑。
+    clearTimeout(guardTimer);
+    guardTimer = setTimeout(() => {
+      if (running && performance.now() - lastFrame > 500) frame(performance.now());
+    }, 600);
   }
 
   function frame(now) {
+    clearTimeout(guardTimer);              // 本帧已执行，撤销看门狗补帧
     const st = Game.state;
     if (!st || st.scene !== 'playing') { running = false; return; } // 暂停/结算时自然停摆
 
-    // dt 限幅 50ms：切后台回来不会让特效瞬间放完
-    const dt = Math.min((now - lastFrame) / 1000, 0.05);
+    // dt 限幅 [0, 50ms]：上限防切后台特效瞬移；下限防负 dt——
+    // rAF 帧用 vsync 时间戳、看门狗补帧用 performance.now()，两者交错时 now-lastFrame
+    // 可能为负，负 dt 会让特效时间倒流（e.t<0），effects 画环时 arc 半径为负直接抛异常，
+    // 主循环中断 → 游戏中途冻结无法结算（11-19 联调实测定位）
+    const dt = Math.max(0, Math.min((now - lastFrame) / 1000, 0.05));
+
+    // 自适应降级：某些预览面板把 rAF 节流到 0.4~0.5 秒一帧（偶发触发但极慢），
+    // 旧看门狗阈值救不了 → 画面只有 2fps，用户感知为"下落不顺滑"。
+    // 连续 3 帧间隔超 120ms 就判定 rAF 不可用，本局剩余时间改用 16ms 定时器（60fps）。
+    if (now - lastFrame > 120) slowFrames++; else slowFrames = 0;
+    if (slowFrames >= 3 && !useTimer) useTimer = true;
     lastFrame = now;
 
     const t = Game.audio.getTime();          // ★唯一时间源
@@ -55,16 +77,13 @@ window.Game = window.Game || { state: null };
     if (running) return;
     running = true;
     lastFrame = performance.now();
-
-    let fired = false;
-    requestAnimationFrame((ts) => { fired = true; if (running) frame(ts); });
-    // 看门狗：预览面板/后台标签页可能完全不派发 rAF，此时改用定时器，保证画面照样出
-    setTimeout(() => {
-      if (!fired && running && !useTimer) { useTimer = true; frame(performance.now()); }
-    }, 800);
+    schedule();
   }
 
-  function stopLoop() { running = false; }
+  function stopLoop() {
+    running = false;
+    clearTimeout(guardTimer);
+  }
 
   // ---- 出生前提示：垃圾还没进入屏幕时，在其落点 x 的顶部画一个下指箭头 ----
   // 窗口 = 瓦片进入屏幕前 1.5 秒；越接近出现时刻越亮，瓦片露头后箭头消失（交给瓦片本身）。
