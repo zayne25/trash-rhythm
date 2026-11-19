@@ -284,6 +284,15 @@ kbd {
 }
 .ready-go.hidden { display: none; }
 
+/* 本地存储不可用时的菜单提示 */
+.storage-note {
+  margin: 10px 0 0; padding: 8px 12px;
+  font-size: 12.5px; line-height: 1.6; color: #92400e;
+  background: #fef3c7; border: 1px solid #fcd34d; border-radius: 10px;
+  text-align: center;
+}
+.storage-note.hidden { display: none; }
+
 /* 结算页"答错回顾"：错题卡片纵向排列，可滚动，不撑爆结算面板 */
 .mistakes {
   margin-top: 14px; padding-top: 10px;

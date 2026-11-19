@@ -21,11 +21,15 @@ Game.ui = {
   },
 
   // 刷新菜单三个卡片的最高分（结算破纪录后回菜单也要是最新的）
+  // 若 localStorage 不可用（沙箱 iframe/隐私模式），额外显示一条说明，
+  // 否则用户只会看到永远 '--' 却不知道原因
   refreshBest() {
     document.querySelectorAll('.lv-best').forEach((el) => {
       const best = Game.storage.get(Number(el.dataset.best));
       el.textContent = best > 0 ? '最高分 ' + best : '最高分 --';
     });
+    const note = document.getElementById('storage-note');
+    if (note) note.classList.toggle('hidden', Game.storage.persistent !== false);
   },
 
   // 切页：showScreen('menu' | 'game' | 'result')，操作 #screen-* 的 .hidden
@@ -117,13 +121,14 @@ Game.ui = {
     document.getElementById('result-combo').textContent = st.maxCombo;
     document.getElementById('result-acc').textContent = Math.round(acc * 100) + '%';
 
-    // 最高分：通关才写入记录；破纪录 = 本次得分 > 写入前的旧纪录
+    // 最高分：无论通关与否都参与评比（失败局的高分同样有价值），
+    // storage.set 内部只在"超过旧纪录"时才真正写入
     const oldBest = Game.storage.get(st.levelIdx);
-    if (cleared) Game.storage.set(st.levelIdx, st.score);
+    Game.storage.set(st.levelIdx, st.score);
     const newBest = Game.storage.get(st.levelIdx);
     document.getElementById('result-best').textContent = newBest;
     document.getElementById('result-record').classList.toggle(
-      'hidden', !(cleared && st.score > oldBest)
+      'hidden', !(st.score > oldBest && st.score > 0)
     );
 
     // 答错回顾：把本局所有分类错误的题目集中展示（游戏内已不再弹卡片）
