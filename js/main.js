@@ -166,6 +166,10 @@ window.Game = window.Game || { state: null };
       combo: 0,
       maxCombo: 0,
       lives: 3,
+      // 本局用时（丙 2026-11-23）：不累计 dt（丢帧环境会走慢），改为对游戏时钟取差——
+      // beginAt 在开局瞬间取值（约 -2，含 READY 前奏），暂停时 audio 时钟冻结、用时自然停
+      beginAt: Game.audio.getTime(),
+      elapsed: 0,
       judged: 0,
       mistakes: [],                          // 答错的题目（结算页集中回顾）
       counts: { perfect: 0, good: 0, bad: 0, miss: 0, wrongBin: 0 },
