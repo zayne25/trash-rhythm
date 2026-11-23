@@ -290,10 +290,15 @@ kbd {
   top: 10px; left: 50%;
   transform: translateX(-50%);
   z-index: 5;
-  margin: 0; padding: 7px 14px;
-  font-size: 12.5px; line-height: 1.5; color: #92400e;
+  margin: 0; padding: 8px 16px;
+  font-size: 13px; line-height: 1.5; color: #92400e;
   background: #fef3c7; border: 1px solid #fcd34d; border-radius: 10px;
   pointer-events: none;           /* 不拦截点击——点击要落到画面上完成聚焦 */
+  animation: hint-pulse 1.4s ease-in-out infinite; /* 呼吸动画，确保玩家注意到 */
+}
+@keyframes hint-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
 }
 .input-hint.hidden { display: none; }
 #stage:focus { outline: none; }   /* 聚焦画布时不画系统蓝框，避免视觉污染 */

@@ -82,11 +82,16 @@ Game.ui = {
     const pct = total > 0 ? (st.judged / total) * 100 : 0;
     document.getElementById('hud-progress').style.width = pct.toFixed(1) + '%';
 
-    // 线上键盘焦点提示（组长 2026-11-23）：游戏装在预览面板 iframe 里、且当前
-    // 文档未持有键盘焦点时，keydown 根本不会派发进来——按键没反应、音符自动漏接。
-    // 此时显示提示条引导玩家"点击画面激活键盘"；本地顶层页面 hasFocus 恒为 true，不显示。
+    // 线上键盘焦点提示（组长 2026-11-23，同日二次加固）：预览面板 iframe 中物理键盘
+    // 事件只投递给持有焦点的文档，游戏收不到 → 按键没反应、音符自动漏接。
+    // 判定条件不依赖 document.hasFocus()（部分嵌入环境该值不可靠），改用实测的
+    // input.keyboardAlive：本局尚未收到任何真实按键时持续显示提示条，引导玩家
+    // "点击画面激活键盘"；收到按键（或 hasFocus 恢复）后消失。本地顶层页面按键即通，几乎不显示。
     const hint = document.getElementById('input-hint');
-    if (hint) hint.classList.toggle('hidden', !(st.scene === 'playing' && !document.hasFocus()));
+    if (hint) {
+      const dead = !Game.input.keyboardAlive || !document.hasFocus();
+      hint.classList.toggle('hidden', !(st.scene === 'playing' && dead));
+    }
   },
 
   // 分类错误弹窗（wrongBin 时由 main.onJudge 调用）：
