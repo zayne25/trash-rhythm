@@ -24,11 +24,77 @@ Game.ui = {
 
     // 游戏说明弹层（主入口）：开/关，点背景空白处也可关闭
     const help = document.getElementById('help-overlay');
-    document.getElementById('btn-help').addEventListener('click', () => this.showHelp(true));
+    document.getElementById('home-help').addEventListener('click', () => this.showHelp(true));
     document.getElementById('btn-help-close').addEventListener('click', () => this.showHelp(false));
+    document.getElementById('btn-help-close2').addEventListener('click', () => this.showHelp(false));
     help.addEventListener('click', (e) => { if (e.target === help) this.showHelp(false); });
 
+    // ---- 首页四大入口（丙 2026-11-23）----
+    document.getElementById('home-start').addEventListener('click', () => this.showScreen('levels'));
+    document.getElementById('home-wiki').addEventListener('click', () => this.showScreen('wiki'));
+    document.getElementById('home-settings').addEventListener('click', () => {
+      this.openModal('modal-settings');
+      this.syncSettingsUI();
+    });
+
+    // ---- 关卡页 / 知识库页的返回按钮（data-back 指定目标页）----
+    document.querySelectorAll('.btn-back').forEach((btn) => {
+      btn.addEventListener('click', () => this.showScreen(btn.dataset.back));
+    });
+
+    // ---- 设置弹窗通用关闭：右上 × 与点击遮罩空白处 ----
+    document.querySelectorAll('.modal-close[data-close]').forEach((btn) => {
+      btn.addEventListener('click', () => this.closeModal(btn.dataset.close));
+    });
+    document.querySelectorAll('.modal-mask').forEach((mask) => {
+      mask.addEventListener('click', (e) => {
+        if (e.target === mask) mask.classList.add('hidden');
+      });
+    });
+
+    // ---- 设置项即时保存并应用 ----
+    document.getElementById('set-bgm').addEventListener('change', (e) => {
+      Game.storage.saveSettings({ bgm: e.target.checked });
+      this.applySettings();
+    });
+    document.getElementById('set-sfx').addEventListener('change', (e) => {
+      Game.storage.saveSettings({ sfx: e.target.checked });
+      this.applySettings();
+    });
+    document.getElementById('set-volume').addEventListener('input', (e) => {
+      const vol = Number(e.target.value) / 100;
+      document.getElementById('set-volume-val').textContent = e.target.value + '%';
+      Game.storage.saveSettings({ volume: vol });
+      this.applySettings();
+    });
+
+    // ---- 重置数据二次确认：第一击只展开确认条，确认才真正清空 ----
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      document.getElementById('reset-confirm').classList.remove('hidden');
+    });
+    document.getElementById('btn-reset-no').addEventListener('click', () => {
+      document.getElementById('reset-confirm').classList.add('hidden');
+    });
+    document.getElementById('btn-reset-yes').addEventListener('click', () => {
+      Game.storage.resetAll();
+      document.getElementById('reset-confirm').classList.add('hidden');
+      this.refreshBest();
+      this.renderWiki(this._wikiTab || 'all');
+    });
+
+    // ---- 知识库标签切换与收藏（事件委托：卡片每次重渲染都重建）----
+    document.querySelectorAll('.wiki-tab').forEach((tab) => {
+      tab.addEventListener('click', () => this.renderWiki(tab.dataset.tab));
+    });
+    document.getElementById('wiki-grid').addEventListener('click', (e) => {
+      const btn = e.target.closest('.fav-btn');
+      if (!btn) return;
+      Game.storage.toggleFav(btn.dataset.fav);
+      this.renderWiki(this._wikiTab || 'all');
+    });
+
     this.refreshBest();
+    this.applySettings(); // 开机读取已保存的音效/BGM 设置
   },
 
   // 游戏说明弹层开关（切页时顺手关闭，防止残留）
@@ -55,14 +121,15 @@ Game.ui = {
     if (note) note.classList.toggle('hidden', Game.storage.persistent !== false);
   },
 
-  // 切页：showScreen('menu' | 'game' | 'result')，操作 #screen-* 的 .hidden
+  // 切页：showScreen('menu' | 'levels' | 'wiki' | 'game' | 'result')，操作 #screen-* 的 .hidden
   showScreen(name) {
-    ['menu', 'game', 'result'].forEach((n) => {
+    ['menu', 'levels', 'wiki', 'game', 'result'].forEach((n) => {
       document.getElementById('screen-' + n).classList.toggle('hidden', n !== name);
     });
     if (name !== 'game') this.showPause(false);
     this.showHelp(false);                     // 切页顺手关说明弹层，防止残留
-    if (name === 'menu') this.refreshBest();
+    if (name === 'menu' || name === 'levels') this.refreshBest();
+    if (name === 'wiki') this.renderWiki(this._wikiTab || 'all');
   },
 
   // 开局：切到 game 页，#hud-level = level.name，清空 HUD
@@ -196,5 +263,78 @@ Game.ui = {
       : '';
 
     this.showScreen('result');
+  },
+
+  // ---- 设置弹窗开关 ----
+  openModal(id) {
+    document.getElementById(id).classList.remove('hidden');
+  },
+
+  closeModal(id) {
+    document.getElementById(id).classList.add('hidden');
+    if (id === 'modal-settings') {
+      // 关闭弹窗时收起未确认的重置确认条
+      document.getElementById('reset-confirm').classList.add('hidden');
+    }
+  },
+
+  // 把已保存的设置同步到弹窗控件（每次打开设置时调用）
+  syncSettingsUI() {
+    const cfg = Game.storage.settings();
+    document.getElementById('set-bgm').checked = cfg.bgm;
+    document.getElementById('set-sfx').checked = cfg.sfx;
+    const pct = Math.round(cfg.volume * 100);
+    document.getElementById('set-volume').value = pct;
+    document.getElementById('set-volume-val').textContent = pct + '%';
+  },
+
+  // 应用设置到运行时：
+  //   音效开关 → main.js 判定回调里读 Game.storage.settings().sfx 后再播（丙名下文件，已接入）；
+  //   BGM 开关 / 音量 → 需要 master GainNode，契约上应由甲提供 Game.audio.setVolume(v)；
+  //   此处前向兼容：接口一到位立即生效，缺位时静默跳过不报错（值已持久化不丢）。
+  applySettings() {
+    const cfg = Game.storage.settings();
+    if (typeof Game.audio.setVolume === 'function') {
+      Game.audio.setVolume(cfg.bgm ? cfg.volume : 0);
+    }
+  },
+
+  // ---- 知识库渲染：tab = 'all'（全部垃圾）| 'fav'（我的收藏）----
+  // 卡片复用结算页错题卡结构（圆角/徽标/图标/tip），中性描边 + 分类色左色条
+  renderWiki(tab) {
+    this._wikiTab = tab;
+    document.querySelectorAll('.wiki-tab').forEach((el) => {
+      el.classList.toggle('active', el.dataset.tab === tab);
+    });
+    const favs = Game.storage.favs();
+    const list = tab === 'fav'
+      ? Game.TRASH.filter((t) => favs.indexOf(t.id) !== -1)
+      : Game.TRASH;
+
+    document.getElementById('wiki-count').textContent =
+      tab === 'fav'
+        ? '已收藏 ' + list.length + ' 条 · 在卡片右上角点 ♥ 收藏'
+        : '共 ' + list.length + ' 条 · 四类各 11 条 · 点 ♥ 收藏到"我的收藏"';
+
+    const grid = document.getElementById('wiki-grid');
+    if (!list.length) {
+      grid.innerHTML =
+        '<p class="wiki-empty">' +
+        (tab === 'fav' ? '还没有收藏，去"全部垃圾"里点亮 ♥ 吧！' : '暂无数据') +
+        '</p>';
+      return;
+    }
+    grid.innerHTML = list.map((t) => {
+      const faved = favs.indexOf(t.id) !== -1;
+      return '<div class="mistake-card wiki-card wk-' + t.bin + '">'
+        + '<span class="m-badge bb-' + t.bin + '">' + this.CAT_NAMES[t.bin] + '</span>'
+        + '<span class="m-name">'
+        + (t.icon ? '<img class="m-icon" src="' + t.icon + '" alt="">' : '')
+        + t.name + '</span>'
+        + '<button class="fav-btn' + (faved ? ' on' : '') + '" data-fav="' + t.id
+        + '" aria-label="收藏">' + (faved ? '♥' : '♡') + '</button>'
+        + '<div class="m-tip">' + t.tip + '</div>'
+        + '</div>';
+    }).join('');
   },
 };

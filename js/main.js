@@ -129,7 +129,8 @@ window.Game = window.Game || { state: null };
   // ---- 判定回调：所有视觉/听觉反馈统一在这里分发（judge 纯逻辑，不碰 DOM）----
   function onJudge(ev) {
     const st = Game.state;
-    Game.audio.sfx(ev.result);
+    // 音效开关（设置弹窗）：关闭时跳过播放（存储层仍照常记录）
+    if (Game.storage.settings().sfx) Game.audio.sfx(ev.result);
     Game.fx.spawnJudge(ev.note.x, Game.render.JUDGE_Y, ev.result);
     // 分类错 / 漏接：不再弹知识点卡片（会遮挡下落物），只做轻量反馈（音效/特效/扣命），
     // 题目统一收进 st.mistakes，由结算页分区集中展示（选错 / 漏接 分开归类，用户要求区分）。
