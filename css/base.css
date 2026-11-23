@@ -284,6 +284,25 @@ kbd {
 }
 .ready-go.hidden { display: none; }
 
+/* 游戏画布内嵌在 iframe 时键盘未聚焦的提示条（浮在画布顶部，不挡判定线） */
+.input-hint {
+  position: absolute;
+  top: 10px; left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  margin: 0; padding: 8px 16px;
+  font-size: 13px; line-height: 1.5; color: #92400e;
+  background: #fef3c7; border: 1px solid #fcd34d; border-radius: 10px;
+  pointer-events: none;           /* 不拦截点击——点击要落到画面上完成聚焦 */
+  animation: hint-pulse 1.4s ease-in-out infinite; /* 呼吸动画，确保玩家注意到 */
+}
+@keyframes hint-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+.input-hint.hidden { display: none; }
+#stage:focus { outline: none; }   /* 聚焦画布时不画系统蓝框，避免视觉污染 */
+
 /* 本地存储不可用时的菜单提示 */
 .storage-note {
   margin: 10px 0 0; padding: 8px 12px;
@@ -309,7 +328,21 @@ kbd {
   padding: 8px 12px;
   font-size: 12.5px; line-height: 1.7; color: var(--text);
 }
-.mistake-card .m-name { font-weight: bold; font-size: 14px; }
+/* 漏接 / 选错 区分（用户要求）：选错红系、漏接灰蓝系，卡片左侧色条 + 徽标 */
+.mistake-card.is-wrong { border-left: 4px solid #ef4444; }
+.mistake-card.is-miss  { border-left: 4px solid #94a3b8; }
+.m-sub { margin: 12px 0 6px; font-size: 13px; }
+.m-sub-wrong { color: #ef4444; }
+.m-sub-miss  { color: #64748b; }
+.m-badge {
+  flex: 0 0 auto;
+  font-size: 11px; font-weight: bold; line-height: 1;
+  padding: 4px 8px; border-radius: 6px;
+}
+.is-wrong .m-badge { color: #fff; background: #ef4444; }
+.is-miss  .m-badge { color: #fff; background: #94a3b8; }
+.mistake-card .m-name { font-weight: bold; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.mistake-card .m-icon { width: 30px; height: 30px; object-fit: contain; background: #fff; border-radius: 6px; flex: 0 0 auto; }
 .mistake-card .m-cat { font-weight: bold; }
 .mistake-card .m-tip { color: var(--muted, #64748b); font-size: 12px; margin-top: 2px; }
 

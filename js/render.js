@@ -106,30 +106,75 @@ Game.render = {
     ctx.restore();
   }
 
-  // ④ 下落音符：124×44 中性瓦片（白底深字灰描边，绝不露出分类颜色防泄题）
+  // ---- 垃圾图标缓存（组长 2026-11-23）：美术组实拍图标 assets/trash/<id>.png，
+  //      替换原"纯文字名称"占位。首次绘制时按需加载，加载完成前回退为纯名称兜底。
+  const ICONS = {};
+  function getIcon(src) {
+    if (!src) return null;
+    let im = ICONS[src];
+    if (!im) {
+      im = new Image();
+      im.src = src;
+      ICONS[src] = im;
+    }
+    return im.complete && im.naturalWidth > 0 ? im : null;
+  }
+
+  // 开局/进菜单时批量预热（避免游戏内图标"逐个蹦出来"）
+  Game.render.preloadIcons = function () {
+    (Game.TRASH || []).forEach((t) => getIcon(t.icon));
+  };
+
+  // ④ 下落音符：82×82 方形瓦片（白底灰描边，绝不露出分类颜色防泄题）。
+  //    组长调整 2026-11-23（用户反馈"四角边框断开"）：根因是图标 PNG 为不透明白底
+  //    矩形，80×80 图片四角盖住了圆角弧线（r=12 的弧距瓦片角仅 ~3.5px，图片边距 2px）。
+  //    对策：图片裁剪在圆角路径内（clip）绘制，且描边放最后——边框永远在图标之上，
+  //    四角无缝衔接；内容区 (TW-4)=78px 等比 contain 缩放防变形；
+  //    图标未加载完成时回退为纯名称兜底。
   function drawNotes(ctx, t, speed) {
     const R = Game.render;
-    const TW = 124, TH = 44;
-    ctx.font = '17px ' + FONT;
+    const TW = 82, TH = 82;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const n of Game.state.notes || []) {
       const dtn = n.hitTime - t;
       // 组长热修 2026-11-18（乙重构时请吸收本行）：绘制窗口不能写死 2.2s——
       // 必须随 speed 换算全屏行程，否则速度调慢后垃圾会在半空凭空出现而非从顶端滑入
-      if (dtn > (R.JUDGE_Y + 40) / speed) break; // 谱面按 offset 升序，后面更远，直接截断
+      if (dtn > (R.JUDGE_Y + TH / 2) / speed) break; // 谱面按 offset 升序，后面更远，直接截断
       if (n.judged) continue;          // 已判定的反馈交给 fx
       const y = R.JUDGE_Y - dtn * speed;
-      if (y < -30) continue;           // 还没进入可视区
+      if (y < -TH / 2 - 4) continue;   // 还没进入可视区（瓦片变大，随高度修正）
       const left = n.x - TW / 2, top = y - TH / 2;
-      roundRect(ctx, left, top, TW, TH, 10);
+
+      roundRect(ctx, left, top, TW, TH, 12);
       ctx.fillStyle = palette.tileFill;
       ctx.fill();
+
+      const im = getIcon(n.trash.icon);
+      if (im) {
+        // 图标裁剪在圆角路径内绘制，避免白底矩形四角盖住边框弧线
+        ctx.save();
+        roundRect(ctx, left, top, TW, TH, 12);
+        ctx.clip();
+        // 等比 contain 缩放：适配 78×78 内容区并居中，不拉伸变形
+        const s = Math.min((TW - 4) / im.naturalWidth, (TH - 4) / im.naturalHeight);
+        const w = im.naturalWidth * s, h = im.naturalHeight * s;
+        ctx.drawImage(im, n.x - w / 2, y - h / 2, w, h);
+        ctx.restore();
+      }
+
+      // 描边最后画：永远压在图标之上，四角连续闭合
+      roundRect(ctx, left, top, TW, TH, 12);
       ctx.strokeStyle = palette.muted;
       ctx.lineWidth = 1.5;
       ctx.stroke();
-      ctx.fillStyle = palette.tileText;
-      ctx.fillText(n.trash.name, n.x, y);
+
+      if (!im) {
+        // 兜底：图标尚未加载完成时显示名称
+        ctx.fillStyle = palette.tileText;
+        ctx.font = '17px ' + FONT;
+        ctx.fillText(n.trash.name, n.x, y);
+      }
     }
   }
 

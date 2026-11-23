@@ -81,6 +81,17 @@ Game.ui = {
     const total = st.notes ? st.notes.length : 0;
     const pct = total > 0 ? (st.judged / total) * 100 : 0;
     document.getElementById('hud-progress').style.width = pct.toFixed(1) + '%';
+
+    // 线上键盘焦点提示（组长 2026-11-23，同日二次加固）：预览面板 iframe 中物理键盘
+    // 事件只投递给持有焦点的文档，游戏收不到 → 按键没反应、音符自动漏接。
+    // 判定条件不依赖 document.hasFocus()（部分嵌入环境该值不可靠），改用实测的
+    // input.keyboardAlive：本局尚未收到任何真实按键时持续显示提示条，引导玩家
+    // "点击画面激活键盘"；收到按键（或 hasFocus 恢复）后消失。本地顶层页面按键即通，几乎不显示。
+    const hint = document.getElementById('input-hint');
+    if (hint) {
+      const dead = !Game.input.keyboardAlive || !document.hasFocus();
+      hint.classList.toggle('hidden', !(st.scene === 'playing' && dead));
+    }
   },
 
   // 分类错误弹窗（wrongBin 时由 main.onJudge 调用）：
@@ -131,18 +142,27 @@ Game.ui = {
       'hidden', !(st.score > oldBest && st.score > 0)
     );
 
-    // 答错回顾：把本局所有分类错误的题目集中展示（游戏内已不再弹卡片）
+    // 答错回顾（用户要求：漏接和选错要区分展示）：
+    //   ❌ 选错 = 按了键但分类错（wrongBin），重点看"应投入哪类"的知识点；
+    //   ⏱ 漏接 = 没来得及按键（miss），垃圾掉走了，同样补知识点。
     const wrap = document.getElementById('result-mistakes');
     const ms = st.mistakes || [];
+    const wrong = ms.filter((m) => m.kind !== 'miss');
+    const missed = ms.filter((m) => m.kind === 'miss');
+    const card = (m) =>
+      '<div class="mistake-card ' + (m.kind === 'miss' ? 'is-miss' : 'is-wrong') + '">'
+      + '<span class="m-badge">' + (m.kind === 'miss' ? '⏱ 漏接' : '❌ 选错') + '</span>'
+      + '<span class="m-name">'
+      + (m.icon ? '<img class="m-icon" src="' + m.icon + '" alt="">' : '')
+      + m.name + '</span>'
+      + '　应投入：<span class="m-cat cat-' + m.bin + '">' + Game.render.BIN_NAMES[m.bin] + '</span>'
+      + '<div class="m-tip">' + m.tip + '</div>'
+      + '</div>';
     wrap.classList.toggle('hidden', ms.length === 0);
     wrap.innerHTML = ms.length
-      ? '<h3>📖 答错回顾（' + ms.length + ' 题）</h3>' + ms.map((m) =>
-        '<div class="mistake-card">'
-        + '<span class="m-name">' + (m.icon ? m.icon + ' ' : '') + m.name + '</span>'
-        + '　应投入：<span class="m-cat cat-' + m.bin + '">' + Game.render.BIN_NAMES[m.bin] + '</span>'
-        + '<div class="m-tip">' + m.tip + '</div>'
-        + '</div>'
-      ).join('')
+      ? '<h3>📖 答错回顾（选错 ' + wrong.length + ' · 漏接 ' + missed.length + '）</h3>'
+      + (wrong.length ? '<h4 class="m-sub m-sub-wrong">❌ 选错 · 按了但分类放错</h4>' + wrong.map(card).join('') : '')
+      + (missed.length ? '<h4 class="m-sub m-sub-miss">⏱ 漏接 · 没来得及处理</h4>' + missed.map(card).join('') : '')
       : '';
 
     this.showScreen('result');
