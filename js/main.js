@@ -131,13 +131,15 @@ window.Game = window.Game || { state: null };
     const st = Game.state;
     Game.audio.sfx(ev.result);
     Game.fx.spawnJudge(ev.note.x, Game.render.JUDGE_Y, ev.result);
-    // 分类错：不再弹知识点卡片（会遮挡下落物），只做轻量反馈（红圈/上浮文字/音效/扣命），
-    // 题目统一收进 st.mistakes，由结算页"答错回顾"集中展示
-    if (ev.result === 'wrongBin') {
+    // 分类错 / 漏接：不再弹知识点卡片（会遮挡下落物），只做轻量反馈（音效/特效/扣命），
+    // 题目统一收进 st.mistakes，由结算页分区集中展示（选错 / 漏接 分开归类，用户要求区分）。
+    // 漏接同样值得回顾：玩家没来得及处理，正确分类知识点照样要补。
+    if (ev.result === 'wrongBin' || ev.result === 'miss') {
       st.mistakes.push({
+        kind: ev.result,               // 'wrongBin' = 选错（按了但分类错）/'miss' = 漏接（没按）
         icon: ev.note.trash.icon || '',
         name: ev.note.trash.name,
-        bin: ev.note.bin,               // 该垃圾应投入的分类
+        bin: ev.note.bin,              // 该垃圾应投入的分类
         tip: ev.note.trash.tip,
       });
     }

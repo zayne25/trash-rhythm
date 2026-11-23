@@ -142,20 +142,27 @@ Game.ui = {
       'hidden', !(st.score > oldBest && st.score > 0)
     );
 
-    // 答错回顾：把本局所有分类错误的题目集中展示（游戏内已不再弹卡片）
+    // 答错回顾（用户要求：漏接和选错要区分展示）：
+    //   ❌ 选错 = 按了键但分类错（wrongBin），重点看"应投入哪类"的知识点；
+    //   ⏱ 漏接 = 没来得及按键（miss），垃圾掉走了，同样补知识点。
     const wrap = document.getElementById('result-mistakes');
     const ms = st.mistakes || [];
+    const wrong = ms.filter((m) => m.kind !== 'miss');
+    const missed = ms.filter((m) => m.kind === 'miss');
+    const card = (m) =>
+      '<div class="mistake-card ' + (m.kind === 'miss' ? 'is-miss' : 'is-wrong') + '">'
+      + '<span class="m-badge">' + (m.kind === 'miss' ? '⏱ 漏接' : '❌ 选错') + '</span>'
+      + '<span class="m-name">'
+      + (m.icon ? '<img class="m-icon" src="' + m.icon + '" alt="">' : '')
+      + m.name + '</span>'
+      + '　应投入：<span class="m-cat cat-' + m.bin + '">' + Game.render.BIN_NAMES[m.bin] + '</span>'
+      + '<div class="m-tip">' + m.tip + '</div>'
+      + '</div>';
     wrap.classList.toggle('hidden', ms.length === 0);
     wrap.innerHTML = ms.length
-      ? '<h3>📖 答错回顾（' + ms.length + ' 题）</h3>' + ms.map((m) =>
-        '<div class="mistake-card">'
-        + '<span class="m-name">'
-        + (m.icon ? '<img class="m-icon" src="' + m.icon + '" alt="">' : '')
-        + m.name + '</span>'
-        + '　应投入：<span class="m-cat cat-' + m.bin + '">' + Game.render.BIN_NAMES[m.bin] + '</span>'
-        + '<div class="m-tip">' + m.tip + '</div>'
-        + '</div>'
-      ).join('')
+      ? '<h3>📖 答错回顾（选错 ' + wrong.length + ' · 漏接 ' + missed.length + '）</h3>'
+      + (wrong.length ? '<h4 class="m-sub m-sub-wrong">❌ 选错 · 按了但分类放错</h4>' + wrong.map(card).join('') : '')
+      + (missed.length ? '<h4 class="m-sub m-sub-miss">⏱ 漏接 · 没来得及处理</h4>' + missed.map(card).join('') : '')
       : '';
 
     this.showScreen('result');

@@ -328,6 +328,19 @@ kbd {
   padding: 8px 12px;
   font-size: 12.5px; line-height: 1.7; color: var(--text);
 }
+/* 漏接 / 选错 区分（用户要求）：选错红系、漏接灰蓝系，卡片左侧色条 + 徽标 */
+.mistake-card.is-wrong { border-left: 4px solid #ef4444; }
+.mistake-card.is-miss  { border-left: 4px solid #94a3b8; }
+.m-sub { margin: 12px 0 6px; font-size: 13px; }
+.m-sub-wrong { color: #ef4444; }
+.m-sub-miss  { color: #64748b; }
+.m-badge {
+  flex: 0 0 auto;
+  font-size: 11px; font-weight: bold; line-height: 1;
+  padding: 4px 8px; border-radius: 6px;
+}
+.is-wrong .m-badge { color: #fff; background: #ef4444; }
+.is-miss  .m-badge { color: #fff; background: #94a3b8; }
 .mistake-card .m-name { font-weight: bold; font-size: 14px; display: flex; align-items: center; gap: 6px; }
 .mistake-card .m-icon { width: 30px; height: 30px; object-fit: contain; background: #fff; border-radius: 6px; flex: 0 0 auto; }
 .mistake-card .m-cat { font-weight: bold; }
