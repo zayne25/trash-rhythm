@@ -125,23 +125,26 @@ Game.render = {
     (Game.TRASH || []).forEach((t) => getIcon(t.icon));
   };
 
-  // ④ 下落音符：124×44 中性瓦片（白底灰描边，绝不露出分类颜色防泄题）
-  //    内容 = 左侧 34×34 实拍图标 + 名称文字；图标未加载完成时名称居中兜底
+  // ④ 下落音符：100×100 方形瓦片（白底灰描边，绝不露出分类颜色防泄题）。
+  //    组长调整 2026-11-23（用户反馈"图标太小看不清"）：去掉瓦片内名称文字，
+  //    只放一张大图标——图标 PNG 本身自带垃圾名称标注，34px 时标注糊成一团，
+  //    放大到 88px 后图标形貌和名称都清晰可读；等比缩放防变形（素材非正方形），
+  //    图标未加载完成时回退为纯名称兜底。
   function drawNotes(ctx, t, speed) {
     const R = Game.render;
-    const TW = 124, TH = 44;
+    const TW = 100, TH = 100;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const n of Game.state.notes || []) {
       const dtn = n.hitTime - t;
       // 组长热修 2026-11-18（乙重构时请吸收本行）：绘制窗口不能写死 2.2s——
       // 必须随 speed 换算全屏行程，否则速度调慢后垃圾会在半空凭空出现而非从顶端滑入
-      if (dtn > (R.JUDGE_Y + 40) / speed) break; // 谱面按 offset 升序，后面更远，直接截断
+      if (dtn > (R.JUDGE_Y + TH / 2) / speed) break; // 谱面按 offset 升序，后面更远，直接截断
       if (n.judged) continue;          // 已判定的反馈交给 fx
       const y = R.JUDGE_Y - dtn * speed;
-      if (y < -30) continue;           // 还没进入可视区
+      if (y < -TH / 2 - 4) continue;   // 还没进入可视区（瓦片变大，随高度修正）
       const left = n.x - TW / 2, top = y - TH / 2;
-      roundRect(ctx, left, top, TW, TH, 10);
+      roundRect(ctx, left, top, TW, TH, 14);
       ctx.fillStyle = palette.tileFill;
       ctx.fill();
       ctx.strokeStyle = palette.muted;
@@ -150,13 +153,12 @@ Game.render = {
 
       const im = getIcon(n.trash.icon);
       if (im) {
-        // 图标 + 名称双通道：图标给直观形貌，名称保证"猫砂/瓜子壳"这类物品语义不模糊
-        ctx.drawImage(im, left + 7, y - 17, 34, 34);
-        ctx.fillStyle = palette.tileText;
-        ctx.font = '14px ' + FONT;
-        ctx.fillText(n.trash.name, n.x + 20, y);
+        // 大图标等比 contain 缩放：适配 88×88 内容区并居中，不拉伸变形
+        const s = Math.min((TW - 12) / im.naturalWidth, (TH - 12) / im.naturalHeight);
+        const w = im.naturalWidth * s, h = im.naturalHeight * s;
+        ctx.drawImage(im, n.x - w / 2, y - h / 2, w, h);
       } else {
-        // 兜底：图标尚未加载完成时维持原占位样式
+        // 兜底：图标尚未加载完成时显示名称
         ctx.fillStyle = palette.tileText;
         ctx.font = '17px ' + FONT;
         ctx.fillText(n.trash.name, n.x, y);
