@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>垃圾分类大作战</title>
-<link rel="stylesheet" href="css/base.css?v=22">
+<link rel="stylesheet" href="css/base.css?v=23">
 </head>
 <body>
 
@@ -68,6 +68,10 @@
 
     <p id="storage-note" class="storage-note hidden">⚠ 当前环境不支持本地存储，最高分仅在本次打开期间有效</p>
 
+    <div class="menu-actions">
+      <button id="btn-help" class="btn-ghost">📖 游戏说明</button>
+    </div>
+
     <div class="help">
       <p>
         键位：<kbd class="k-0">D</kbd> 可回收 · <kbd class="k-1">F</kbd> 有害 ·
@@ -79,13 +83,57 @@
     <p class="credit">使用 CodeBuddy 协作开发 · 三人小组</p>
   </div>
 
+  <!-- 游戏说明弹层（主入口，丙 2026-11-23）：数值与 judge.js 冻结常量一致 -->
+  <div id="help-overlay" class="overlay hidden">
+    <div class="panel help-panel">
+      <h2>📖 游戏说明</h2>
+
+      <h3>🎮 怎么玩</h3>
+      <p>垃圾会从画面上方落下，<b>在它到达判定线之前</b>，把它投进正确的分类桶：</p>
+      <p>
+        <b>键盘</b>：<kbd class="k-0">D</kbd> 可回收 · <kbd class="k-1">F</kbd> 有害 ·
+        <kbd class="k-2">J</kbd> 厨余 · <kbd class="k-3">K</kbd> 其他 ·
+        <kbd>Esc</kbd>/<kbd>P</kbd> 暂停
+      </p>
+      <p><b>鼠标 / 触屏</b>：直接点击画面下方的分类桶。</p>
+      <p>你有 <b>3 条生命</b>：投错桶或没来得及投（漏接）都会扣 1 条；生命扣光，本局结束。</p>
+
+      <h3>🏆 怎么得分</h3>
+      <p>每一颗垃圾都有一个"最完美的投放时刻"，<b>按键时机越准，得分越高</b>：</p>
+      <table class="score-table">
+        <tr><th>判定</th><th>时机</th><th>得分</th></tr>
+        <tr><td>🌟 完美</td><td>卡点投放</td><td><b>100 分</b></td></tr>
+        <tr><td>👍 良好</td><td>稍早 / 稍晚一点点</td><td><b>60 分</b></td></tr>
+        <tr><td>🙂 凑合</td><td>明显偏早 / 偏晚，但算对</td><td><b>30 分</b></td></tr>
+        <tr><td>❌ 投错 / 漏接</td><td>分类错了或没投</td><td>0 分，连击清零，扣 1 命</td></tr>
+      </table>
+      <p>
+        <b>连击奖励</b>：连续投放正确不失误——连击 <b>≥ 10</b> 时所有得分 <b>× 1.2</b>，
+        连击 <b>≥ 25</b> 时 <b>× 1.5</b>；一旦投错或漏接，<b>连击立刻清零</b>。
+      </p>
+      <p class="score-precise">精确判定窗口：完美 ≤55ms · 良好 ≤115ms · 凑合 ≤180ms</p>
+
+      <h3>💡 高分秘诀</h3>
+      <p>按错桶 = 0 分还掉命，血亏。宁可稳一点拿"良好"60 分保住连击，也别为了抢"完美"按错分类。</p>
+
+      <h3>🏅 通关评级</h3>
+      <p>按<b>正确率</b>结算：<b>S</b>（≥90%）· <b>A</b>（≥75%）· <b>B</b>（≥60%）· <b>C</b>（未达标）</p>
+
+      <div class="result-btns">
+        <button id="btn-help-close">我知道了</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 游戏页 -->
   <div id="screen-game" class="screen hidden">
     <div class="hud">
       <span id="hud-level" class="hud-chip">--</span>
       <span id="hud-score">0</span>
       <span id="hud-combo"></span>
+      <span id="hud-time" class="hud-chip">00:00</span>
       <span id="hud-lives"></span>
+      <button id="btn-pause" class="hud-btn" title="暂停（Esc/P）" aria-label="暂停">⏸</button>
     </div>
     <div class="hud-progress-track"><div id="hud-progress"></div></div>
     <div class="stage-wrap">
@@ -97,6 +145,7 @@
         <div class="panel">
           <h2>已暂停</h2>
           <button id="btn-resume">继续</button>
+          <button id="btn-restart" class="btn-ghost">重新开始</button>
           <button id="btn-quit" class="btn-ghost">返回菜单</button>
         </div>
       </div>
@@ -112,6 +161,7 @@
         <div><span>得分</span><b id="result-score">0</b></div>
         <div><span>最大连击</span><b id="result-combo">0</b></div>
         <div><span>准确率</span><b id="result-acc">0%</b></div>
+        <div><span>本局用时</span><b id="result-time">00:00</b></div>
         <div><span>本关最高分</span><b id="result-best">0</b></div>
       </div>
       <p id="result-record" class="record hidden">🎉 新纪录！</p>
@@ -150,18 +200,18 @@
 
   <!-- 数据（丙）：用 JS 而非 JSON，保证双击 index.html（file://）也能加载 -->
   <!-- ?v= 版本号用于强制刷新浏览器缓存，每次改动 JS 后把 v 加一 -->
-  <script src="data/trash.js?v=22"></script>
-  <script src="data/levels.js?v=22"></script>
+  <script src="data/trash.js?v=23"></script>
+  <script src="data/levels.js?v=23"></script>
 
   <!-- 模块（加载顺序不可调整：storage → audio → chart → judge → fx → render → input → ui → main） -->
-  <script src="js/storage.js?v=22"></script>
-  <script src="js/audio.js?v=22"></script>
-  <script src="js/chart.js?v=22"></script>
-  <script src="js/judge.js?v=22"></script>
-  <script src="js/effects.js?v=22"></script>
-  <script src="js/render.js?v=22"></script>
-  <script src="js/input.js?v=22"></script>
-  <script src="js/ui.js?v=22"></script>
-  <script src="js/main.js?v=22"></script>
+  <script src="js/storage.js?v=23"></script>
+  <script src="js/audio.js?v=23"></script>
+  <script src="js/chart.js?v=23"></script>
+  <script src="js/judge.js?v=23"></script>
+  <script src="js/effects.js?v=23"></script>
+  <script src="js/render.js?v=23"></script>
+  <script src="js/input.js?v=23"></script>
+  <script src="js/ui.js?v=23"></script>
+  <script src="js/main.js?v=23"></script>
 </body>
 </html>

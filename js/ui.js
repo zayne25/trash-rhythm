@@ -14,10 +14,33 @@ Game.ui = {
       });
     });
     document.getElementById('btn-resume').addEventListener('click', () => Game.main.togglePause());
+    document.getElementById('btn-restart').addEventListener('click', () => Game.main.retry());
     document.getElementById('btn-quit').addEventListener('click', () => Game.main.backToMenu());
     document.getElementById('btn-retry').addEventListener('click', () => Game.main.retry());
     document.getElementById('btn-back').addEventListener('click', () => Game.main.backToMenu());
+
+    // 画面可见暂停按钮（丙 2026-11-23）：此前只能 Esc/P 暂停，鼠标/触屏玩家无法暂停
+    document.getElementById('btn-pause').addEventListener('click', () => Game.main.togglePause());
+
+    // 游戏说明弹层（主入口）：开/关，点背景空白处也可关闭
+    const help = document.getElementById('help-overlay');
+    document.getElementById('btn-help').addEventListener('click', () => this.showHelp(true));
+    document.getElementById('btn-help-close').addEventListener('click', () => this.showHelp(false));
+    help.addEventListener('click', (e) => { if (e.target === help) this.showHelp(false); });
+
     this.refreshBest();
+  },
+
+  // 游戏说明弹层开关（切页时顺手关闭，防止残留）
+  showHelp(show) {
+    document.getElementById('help-overlay').classList.toggle('hidden', !show);
+  },
+
+  // 秒 → "mm:ss"（HUD 实时用时与结算页共用）
+  fmtTime(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    const m = Math.floor(sec / 60), s = sec % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
   },
 
   // 刷新菜单三个卡片的最高分（结算破纪录后回菜单也要是最新的）
@@ -38,6 +61,7 @@ Game.ui = {
       document.getElementById('screen-' + n).classList.toggle('hidden', n !== name);
     });
     if (name !== 'game') this.showPause(false);
+    this.showHelp(false);                     // 切页顺手关说明弹层，防止残留
     if (name === 'menu') this.refreshBest();
   },
 
@@ -69,11 +93,15 @@ Game.ui = {
   },
 
   // 每帧刷新：#hud-score / #hud-combo（≥2 连击显示 "N 连击 ×倍率"）/
-  //           #hud-lives（'♥'.repeat(lives) + '♡'.repeat(3-lives)）/ #hud-progress 宽度%
+  //           #hud-time（本局用时，main.frame 累计 dt）/ #hud-lives（'♥'.repeat(lives) +
+  //           '♡'.repeat(3-lives)）/ #hud-progress 宽度%
   updateHUD() {
     const st = Game.state;
     if (!st || st.score === undefined) return; // 菜单页没有运行数据，跳过
     document.getElementById('hud-score').textContent = st.score;
+    // 用时 = 游戏时钟差（暂停冻结、丢帧不影响），写入 state 供结算页复用
+    st.elapsed = Math.max(0, Game.audio.getTime() - (st.beginAt || 0));
+    document.getElementById('hud-time').textContent = this.fmtTime(st.elapsed);
     document.getElementById('hud-combo').textContent =
       st.combo >= 2 ? st.combo + ' 连击 ×' + Game.judge.multFor(st.combo) : '';
     const lives = Math.max(0, Math.min(3, st.lives));
@@ -131,6 +159,8 @@ Game.ui = {
     document.getElementById('result-score').textContent = st.score;
     document.getElementById('result-combo').textContent = st.maxCombo;
     document.getElementById('result-acc').textContent = Math.round(acc * 100) + '%';
+    // 本局用时（丙 2026-11-23）：非限时玩法的时长正向统计，结算页留档
+    document.getElementById('result-time').textContent = this.fmtTime(st.elapsed || 0);
 
     // 最高分：无论通关与否都参与评比（失败局的高分同样有价值），
     // storage.set 内部只在"超过旧纪录"时才真正写入
