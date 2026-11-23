@@ -11,10 +11,11 @@
 window.Game = window.Game || {};
 
 Game.LEVELS = [
-  // 难度曲线（组长调整 2026-11-23）：三关速度统一 150（用户反馈第二关偏快、第一关刚好，
-  // 参照第一关标准统一），难度递进由数量体现——20/30/40 颗，平均间隔约 2.3/1.9/1.6 秒平滑收紧。
+  // 难度曲线（组长调整 2026-11-23 定稿）：速度温和递进 150/165/180（第 1 关 150 为基准，
+  // 用户确认后二三关各快一档），数量 20/30/40 固定，间隔约 2.3/1.9/1.6 秒平滑收紧；
+  // 单颗可见时间 3.7/3.3/3.1 秒，既保留"越往后越快"的直观升级感，又留足反应时间。
   // count 字段 = 等间隔精确取 N 个网格点（数量可预期）；前奏动态计算保证垃圾在 GO 消失后进屏。
   { name: '第 1 关 · 环保新人', bpm: 100, speed: 150, duration: 50, step: 1, count: 20, density: 0.27, minGap: 0.45, diff: 1 },
-  { name: '第 2 关 · 分类能手', bpm: 118, speed: 150, duration: 60, step: 1, count: 30, density: 0.6,  minGap: 0.40, diff: 2 },
-  { name: '第 3 关 · 环保大师', bpm: 128, speed: 150, duration: 70, step: 1, count: 40, density: 0.75, minGap: 0.34, diff: 3 },
+  { name: '第 2 关 · 分类能手', bpm: 118, speed: 165, duration: 60, step: 1, count: 30, density: 0.6,  minGap: 0.40, diff: 2 },
+  { name: '第 3 关 · 环保大师', bpm: 128, speed: 180, duration: 70, step: 1, count: 40, density: 0.75, minGap: 0.34, diff: 3 },
 ];
