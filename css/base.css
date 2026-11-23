@@ -309,7 +309,8 @@ kbd {
   padding: 8px 12px;
   font-size: 12.5px; line-height: 1.7; color: var(--text);
 }
-.mistake-card .m-name { font-weight: bold; font-size: 14px; }
+.mistake-card .m-name { font-weight: bold; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.mistake-card .m-icon { width: 30px; height: 30px; object-fit: contain; background: #fff; border-radius: 6px; flex: 0 0 auto; }
 .mistake-card .m-cat { font-weight: bold; }
 .mistake-card .m-tip { color: var(--muted, #64748b); font-size: 12px; margin-top: 2px; }
 

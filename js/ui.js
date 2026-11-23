@@ -138,7 +138,9 @@ Game.ui = {
     wrap.innerHTML = ms.length
       ? '<h3>📖 答错回顾（' + ms.length + ' 题）</h3>' + ms.map((m) =>
         '<div class="mistake-card">'
-        + '<span class="m-name">' + (m.icon ? m.icon + ' ' : '') + m.name + '</span>'
+        + '<span class="m-name">'
+        + (m.icon ? '<img class="m-icon" src="' + m.icon + '" alt="">' : '')
+        + m.name + '</span>'
         + '　应投入：<span class="m-cat cat-' + m.bin + '">' + Game.render.BIN_NAMES[m.bin] + '</span>'
         + '<div class="m-tip">' + m.tip + '</div>'
         + '</div>'

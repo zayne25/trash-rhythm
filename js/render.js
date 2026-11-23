@@ -106,11 +106,30 @@ Game.render = {
     ctx.restore();
   }
 
-  // ④ 下落音符：124×44 中性瓦片（白底深字灰描边，绝不露出分类颜色防泄题）
+  // ---- 垃圾图标缓存（组长 2026-11-23）：美术组实拍图标 assets/trash/<id>.png，
+  //      替换原"纯文字名称"占位。首次绘制时按需加载，加载完成前回退为纯名称兜底。
+  const ICONS = {};
+  function getIcon(src) {
+    if (!src) return null;
+    let im = ICONS[src];
+    if (!im) {
+      im = new Image();
+      im.src = src;
+      ICONS[src] = im;
+    }
+    return im.complete && im.naturalWidth > 0 ? im : null;
+  }
+
+  // 开局/进菜单时批量预热（避免游戏内图标"逐个蹦出来"）
+  Game.render.preloadIcons = function () {
+    (Game.TRASH || []).forEach((t) => getIcon(t.icon));
+  };
+
+  // ④ 下落音符：124×44 中性瓦片（白底灰描边，绝不露出分类颜色防泄题）
+  //    内容 = 左侧 34×34 实拍图标 + 名称文字；图标未加载完成时名称居中兜底
   function drawNotes(ctx, t, speed) {
     const R = Game.render;
     const TW = 124, TH = 44;
-    ctx.font = '17px ' + FONT;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const n of Game.state.notes || []) {
@@ -128,8 +147,20 @@ Game.render = {
       ctx.strokeStyle = palette.muted;
       ctx.lineWidth = 1.5;
       ctx.stroke();
-      ctx.fillStyle = palette.tileText;
-      ctx.fillText(n.trash.name, n.x, y);
+
+      const im = getIcon(n.trash.icon);
+      if (im) {
+        // 图标 + 名称双通道：图标给直观形貌，名称保证"猫砂/瓜子壳"这类物品语义不模糊
+        ctx.drawImage(im, left + 7, y - 17, 34, 34);
+        ctx.fillStyle = palette.tileText;
+        ctx.font = '14px ' + FONT;
+        ctx.fillText(n.trash.name, n.x + 20, y);
+      } else {
+        // 兜底：图标尚未加载完成时维持原占位样式
+        ctx.fillStyle = palette.tileText;
+        ctx.font = '17px ' + FONT;
+        ctx.fillText(n.trash.name, n.x, y);
+      }
     }
   }
 

@@ -222,4 +222,5 @@ window.Game = window.Game || { state: null };
 
   Game.ui.init();
   Game.input.init();
+  Game.render.preloadIcons(); // 开局预热 44 张垃圾图标，游戏内瓦片直接可绘
 })();
