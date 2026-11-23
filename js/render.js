@@ -125,13 +125,15 @@ Game.render = {
     (Game.TRASH || []).forEach((t) => getIcon(t.icon));
   };
 
-  // ④ 下落音符：84×84 方形瓦片（白底灰描边，绝不露出分类颜色防泄题）。
-  //    组长调整 2026-11-23：100×100 视觉偏大挤压纵向空间，缩到 84×84（内容 80px），
-  //    图标 PNG 自带名称标注仍清晰可读；等比 contain 缩放防变形（素材非正方形），
+  // ④ 下落音符：82×82 方形瓦片（白底灰描边，绝不露出分类颜色防泄题）。
+  //    组长调整 2026-11-23（用户反馈"四角边框断开"）：根因是图标 PNG 为不透明白底
+  //    矩形，80×80 图片四角盖住了圆角弧线（r=12 的弧距瓦片角仅 ~3.5px，图片边距 2px）。
+  //    对策：图片裁剪在圆角路径内（clip）绘制，且描边放最后——边框永远在图标之上，
+  //    四角无缝衔接；内容区 (TW-4)=78px 等比 contain 缩放防变形；
   //    图标未加载完成时回退为纯名称兜底。
   function drawNotes(ctx, t, speed) {
     const R = Game.render;
-    const TW = 84, TH = 84;
+    const TW = 82, TH = 82;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const n of Game.state.notes || []) {
@@ -143,23 +145,31 @@ Game.render = {
       const y = R.JUDGE_Y - dtn * speed;
       if (y < -TH / 2 - 4) continue;   // 还没进入可视区（瓦片变大，随高度修正）
       const left = n.x - TW / 2, top = y - TH / 2;
+
       roundRect(ctx, left, top, TW, TH, 12);
       ctx.fillStyle = palette.tileFill;
       ctx.fill();
+
+      const im = getIcon(n.trash.icon);
+      if (im) {
+        // 图标裁剪在圆角路径内绘制，避免白底矩形四角盖住边框弧线
+        ctx.save();
+        roundRect(ctx, left, top, TW, TH, 12);
+        ctx.clip();
+        // 等比 contain 缩放：适配 78×78 内容区并居中，不拉伸变形
+        const s = Math.min((TW - 4) / im.naturalWidth, (TH - 4) / im.naturalHeight);
+        const w = im.naturalWidth * s, h = im.naturalHeight * s;
+        ctx.drawImage(im, n.x - w / 2, y - h / 2, w, h);
+        ctx.restore();
+      }
+
+      // 描边最后画：永远压在图标之上，四角连续闭合
+      roundRect(ctx, left, top, TW, TH, 12);
       ctx.strokeStyle = palette.muted;
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      const im = getIcon(n.trash.icon);
-      if (im) {
-        // 大图标等比 contain 缩放：适配 80×80 内容区并居中，不拉伸变形。
-        // 组长调整 2026-11-23（用户反馈图标偏小）：瓦片 84×84 不变，①素材已裁掉
-        // 四周留白（图形占满画幅，实际显示尺寸提升约 30~60%），②内容区 72→76→80px
-        // （仅留 2px 边距防顶圆角描边）。
-        const s = Math.min((TW - 4) / im.naturalWidth, (TH - 4) / im.naturalHeight);
-        const w = im.naturalWidth * s, h = im.naturalHeight * s;
-        ctx.drawImage(im, n.x - w / 2, y - h / 2, w, h);
-      } else {
+      if (!im) {
         // 兜底：图标尚未加载完成时显示名称
         ctx.fillStyle = palette.tileText;
         ctx.font = '17px ' + FONT;
