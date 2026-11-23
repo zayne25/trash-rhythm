@@ -126,7 +126,7 @@ Game.render = {
   };
 
   // ④ 下落音符：84×84 方形瓦片（白底灰描边，绝不露出分类颜色防泄题）。
-  //    组长调整 2026-11-23：100×100 视觉偏大挤压纵向空间，缩到 84×84（内容 76px），
+  //    组长调整 2026-11-23：100×100 视觉偏大挤压纵向空间，缩到 84×84（内容 80px），
   //    图标 PNG 自带名称标注仍清晰可读；等比 contain 缩放防变形（素材非正方形），
   //    图标未加载完成时回退为纯名称兜底。
   function drawNotes(ctx, t, speed) {
@@ -152,10 +152,11 @@ Game.render = {
 
       const im = getIcon(n.trash.icon);
       if (im) {
-        // 大图标等比 contain 缩放：适配 76×76 内容区并居中，不拉伸变形。
+        // 大图标等比 contain 缩放：适配 80×80 内容区并居中，不拉伸变形。
         // 组长调整 2026-11-23（用户反馈图标偏小）：瓦片 84×84 不变，①素材已裁掉
-        // 四周留白（图形占满画幅，实际显示尺寸提升约 30~60%），②内容区 72→76px。
-        const s = Math.min((TW - 8) / im.naturalWidth, (TH - 8) / im.naturalHeight);
+        // 四周留白（图形占满画幅，实际显示尺寸提升约 30~60%），②内容区 72→76→80px
+        // （仅留 2px 边距防顶圆角描边）。
+        const s = Math.min((TW - 4) / im.naturalWidth, (TH - 4) / im.naturalHeight);
         const w = im.naturalWidth * s, h = im.naturalHeight * s;
         ctx.drawImage(im, n.x - w / 2, y - h / 2, w, h);
       } else {
