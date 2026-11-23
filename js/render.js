@@ -6,8 +6,8 @@ Game.render = {
   // ★坐标常量（冻结，input.js 的点击判定依赖 binRect）
   W: 960,
   H: 640,
-  JUDGE_Y: 520,
-  BIN: { y: 556, w: 190, h: 76, gap: 16, pad: 56 },
+  JUDGE_Y: 500, // 2026-11-21 由 520 上移至 500（压在桶区上方）：★契约冻结值已变更，需组长同步 ARCHITECTURE.md 第 7 节
+  BIN: { y: 522, w: 190, h: 110, gap: 16, pad: 56 }, // 2026-11-21 由 y=556/h=76 上移加高（判定线下方贴线）：★契约冻结值已变更，需组长同步 ARCHITECTURE.md 第 7 节
   BIN_NAMES: ['可回收物', '有害垃圾', '厨余垃圾', '其他垃圾'],
   BIN_KEYS: ['D', 'F', 'J', 'K'],
   BIN_COLORS: ['#3b82f6', '#ef4444', '#22c55e', '#9ca3af'], // 与 css 变量 --bin-0~3 一致
@@ -90,7 +90,7 @@ Game.render = {
     }
   }
 
-  // ③ 判定线：y=520 横线，透明度/线宽随节拍相位呼吸发光
+  // ③ 判定线：y=JUDGE_Y 横线，透明度/线宽随节拍相位呼吸发光
   function drawJudgeLine(ctx, t, bpm) {
     const pulse = 1 - phaseOf(t, 60 / bpm); // 正拍瞬间最亮，随后衰减
     const R = Game.render;
@@ -133,7 +133,7 @@ Game.render = {
     }
   }
 
-  // ⑤ 四个分类桶：BIN_COLORS 填色 + 白色名称 + 键位角标，按下 130ms 内提亮
+  // ⑤ 四个分类桶：按参考图还原街边分类垃圾桶（收口桶身/圆顶盖提手/白色字与标识/小物件插画），按下 130ms 内提亮
   function drawBins(ctx, st) {
     const R = Game.render;
     const now = performance.now(); // 仅用于按下高亮的视觉反馈，判定时间仍走 audio.getTime()
@@ -141,30 +141,218 @@ Game.render = {
     ctx.textBaseline = 'middle';
     for (let i = 0; i < 4; i++) {
       const r = R.binRect(i);
+      const color = R.BIN_COLORS[i];
       const pressed = st.pressedBin === i && st.pressedAt != null && now - st.pressedAt < 130;
-      roundRect(ctx, r.x, r.y, r.w, r.h, 12);
-      ctx.fillStyle = R.BIN_COLORS[i];
+      const cx = r.x + r.w / 2;
+      // 参考图是竖长的环卫桶：桶身窄于命中框、几乎直筒，盖子三层且盖沿最宽
+      const wTop = 112, wBot = 100;
+      const bodyTop = r.y + 30, bodyBottom = r.y + r.h;
+
+      // 盖子三层（自上而下：中央凸台 → 盖板 → 最宽的盖沿横条）
+      roundRect(ctx, cx - 32, r.y, 64, 12, 5);            // 凸台
+      ctx.fillStyle = shade(color, 0.60);
       ctx.fill();
-      if (pressed) { // 提亮：叠一层半透明白
-        roundRect(ctx, r.x, r.y, r.w, r.h, 12);
-        ctx.fillStyle = 'rgba(255,255,255,0.28)';
-        ctx.fill();
-      }
-      // 分类名称（白色居中）
-      ctx.fillStyle = palette.binText;
-      ctx.font = 'bold 16px ' + FONT;
-      ctx.fillText(R.BIN_NAMES[i], r.x + r.w / 2, r.y + r.h / 2 + 2);
-      // 键位角标（右上角小圆片）
-      const kx = r.x + r.w - 20, ky = r.y + 18;
+      roundRect(ctx, cx - (wTop + 12) / 2, r.y + 5, wTop + 12, 14, 5); // 盖板
+      ctx.fillStyle = shade(color, 0.74);
+      ctx.fill();
+      roundRect(ctx, cx - (wTop + 12) / 2, r.y + 8, wTop + 12, 4, 2);  // 盖板顶面高光
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.fill();
+      roundRect(ctx, cx - (wTop + 34) / 2, r.y + 17, wTop + 34, 14, 7); // 盖沿（全桶最宽）
+      ctx.fillStyle = shade(color, 0.66);
+      ctx.fill();
+
+      // 桶身：分类色垂直渐变 + 深色细描边
+      const g = ctx.createLinearGradient(0, bodyTop, 0, bodyBottom);
+      g.addColorStop(0, shade(color, 1.10));
+      g.addColorStop(1, shade(color, 0.82));
+      canBodyPath(ctx, cx, bodyTop, wTop, wBot, bodyBottom, 14);
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.strokeStyle = shade(color, 0.66);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      // 盖沿下三只小卡扣（挂在桶身顶部）
       ctx.beginPath();
-      ctx.arc(kx, ky, 11, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+      for (const dx of [-26, 0, 26]) {
+        ctx.moveTo(cx + dx, bodyTop);
+        ctx.lineTo(cx + dx, bodyTop + 7);
+      }
+      ctx.strokeStyle = shade(color, 0.60);
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      // 柱面光感：裁剪进桶身轮廓后，画左侧高光条与右侧阴影条
+      ctx.save();
+      canBodyPath(ctx, cx, bodyTop, wTop, wBot, bodyBottom, 14);
+      ctx.clip();
+      roundRect(ctx, cx - 44, bodyTop + 8, 12, r.h - 46, 6);
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.fill();
+      roundRect(ctx, cx + 32, bodyTop + 8, 12, r.h - 46, 6);
+      ctx.fillStyle = 'rgba(0,0,0,0.07)';
+      ctx.fill();
+      ctx.restore();
+
+      // 白色字与标识：可回收物=字上标下，其余三类=标上字下（与参考图排版一致）
+      ctx.fillStyle = palette.binText;
+      ctx.font = 'bold 14px ' + FONT;
+      if (i === 0) {
+        ctx.fillText(R.BIN_NAMES[i], cx, r.y + 52);
+        drawBinEmblem(ctx, i, cx, r.y + 74);
+      } else {
+        drawBinEmblem(ctx, i, cx, r.y + 52);
+        ctx.fillText(R.BIN_NAMES[i], cx, r.y + 74);
+      }
+      drawBinItems(ctx, i, cx, r.y + 97);
+
+      // 键位角标：桶右侧分类色圆片 + 白字（位置仍在 binRect 内）
+      const kx = r.x + r.w - 16, ky = r.y + 14;
+      ctx.beginPath();
+      ctx.arc(kx, ky, 10, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
       ctx.lineWidth = 1.5;
       ctx.stroke();
       ctx.fillStyle = palette.binText;
       ctx.font = 'bold 12px ' + FONT;
       ctx.fillText(R.BIN_KEYS[i], kx, ky + 1);
+
+      if (pressed) { // 提亮：整桶叠白光 + 分类色加粗描边
+        canBodyPath(ctx, cx, bodyTop, wTop, wBot, bodyBottom, 14);
+        ctx.fillStyle = 'rgba(255,255,255,0.24)';
+        ctx.fill();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        roundRect(ctx, cx - wTop / 2 - 7, r.y + 7, wTop + 14, 15, 7);
+        ctx.fillStyle = 'rgba(255,255,255,0.24)';
+        ctx.fill();
+      }
     }
+  }
+
+  // 桶身路径：上宽下窄梯形 + 底部圆角（只建路径，供填充/描边/高亮复用）
+  function canBodyPath(ctx, cx, top, wTop, wBot, bottom, r) {
+    const tl = cx - wTop / 2, tr = cx + wTop / 2;
+    const bl = cx - wBot / 2, br = cx + wBot / 2;
+    ctx.beginPath();
+    ctx.moveTo(tl, top);
+    ctx.lineTo(tr, top);
+    ctx.lineTo(br, bottom - r);
+    ctx.quadraticCurveTo(br, bottom, br - r, bottom);
+    ctx.lineTo(bl + r, bottom);
+    ctx.quadraticCurveTo(bl, bottom, bl, bottom - r);
+    ctx.closePath();
+  }
+
+  // 白色分类标识：0 循环箭头 / 1 警示三角叉 / 2 投放小人 / 3 开口桶+下落箭头
+  function drawBinEmblem(ctx, bin, cx, cy) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = palette.binText;
+    ctx.fillStyle = palette.binText;
+    ctx.lineWidth = 2.4;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    if (bin === 0) { // 三支首尾相接的循环箭头（可回收物标志）
+      for (let k = 0; k < 3; k++) {
+        ctx.save();
+        ctx.rotate((Math.PI * 2 * k) / 3);
+        ctx.beginPath();
+        ctx.moveTo(-9, 7);
+        ctx.lineTo(3, 7);
+        ctx.quadraticCurveTo(8, 7, 8, 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(8, -4);
+        ctx.lineTo(3, 1);
+        ctx.lineTo(11, 1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (bin === 1) { // 警示三角 + 叉（有害垃圾标志）
+      ctx.beginPath();
+      ctx.moveTo(0, -11);
+      ctx.lineTo(11, 9);
+      ctx.lineTo(-11, 9);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-3, -2); ctx.lineTo(3, 4);
+      ctx.moveTo(3, -2);  ctx.lineTo(-3, 4);
+      ctx.stroke();
+    } else if (bin === 2) { // 投放小人（厨余垃圾标志：小人前抛垃圾）
+      ctx.beginPath();
+      ctx.arc(-4, -9, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-3, -6);
+      ctx.quadraticCurveTo(0, -2, -1, 3);
+      ctx.moveTo(-1, 3); ctx.lineTo(-5, 9);
+      ctx.moveTo(-1, 3); ctx.lineTo(3, 9);
+      ctx.moveTo(-2, -4);
+      ctx.quadraticCurveTo(4, -4, 8, -1);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(10, -3);
+      ctx.lineTo(6, 1);
+      ctx.lineTo(11, 1);
+      ctx.closePath();
+      ctx.fill();
+    } else { // 开口桶 + 下落箭头（其他垃圾标志）
+      ctx.beginPath();
+      ctx.moveTo(-8, -3); ctx.lineTo(-6, 9); ctx.lineTo(6, 9); ctx.lineTo(8, -3);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -12); ctx.lineTo(0, -2);
+      ctx.moveTo(-4, -6); ctx.lineTo(0, -2); ctx.lineTo(4, -6);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 白色小物件插画：每类三种代表性垃圾的极简剪影
+  function drawBinItems(ctx, bin, cx, cy) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.fillStyle = palette.binText;
+    ctx.strokeStyle = palette.binText;
+    ctx.lineWidth = 1.2;
+    ctx.lineCap = 'round';
+    const xs = [-24, 0, 24];
+    for (let k = 0; k < 3; k++) {
+      ctx.save();
+      ctx.translate(xs[k], 0);
+      if (bin === 0) { // 易拉罐 / 塑料瓶 / 纸叠
+        if (k === 0) { roundRect(ctx, -4, -5, 8, 11, 2); ctx.fill(); }
+        if (k === 1) { roundRect(ctx, -3, -6, 6, 12, 2); ctx.fill(); roundRect(ctx, -2, -9, 4, 3, 1); ctx.fill(); }
+        if (k === 2) { ctx.beginPath(); ctx.moveTo(-6, 6); ctx.lineTo(-4, -4); ctx.lineTo(5, -4); ctx.lineTo(6, 6); ctx.closePath(); ctx.fill(); }
+      } else if (bin === 1) { // 电池 / 药瓶 / 灯管
+        if (k === 0) { roundRect(ctx, -4, -6, 8, 12, 1); ctx.fill(); roundRect(ctx, -2, -8, 4, 2, 1); ctx.fill(); }
+        if (k === 1) { roundRect(ctx, -4, -4, 8, 10, 2); ctx.fill(); roundRect(ctx, -3, -7, 6, 3, 1); ctx.fill(); }
+        if (k === 2) { ctx.beginPath(); ctx.moveTo(-4, -6); ctx.lineTo(4, -6); ctx.moveTo(-4, 6); ctx.lineTo(4, 6); ctx.moveTo(0, -6); ctx.lineTo(0, 6); ctx.stroke(); }
+      } else if (bin === 2) { // 鱼骨 / 菜叶 / 果皮
+        if (k === 0) { ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(6, 0); ctx.moveTo(3, -3); ctx.lineTo(6, 0); ctx.lineTo(3, 3); ctx.moveTo(-3, -3); ctx.lineTo(-3, 3); ctx.moveTo(0, -3); ctx.lineTo(0, 3); ctx.stroke(); }
+        if (k === 1) { ctx.beginPath(); ctx.ellipse(0, 0, 5, 7, -0.5, 0, Math.PI * 2); ctx.fill(); }
+        if (k === 2) { ctx.beginPath(); ctx.arc(0, 0, 6, 0.4, 2.6); ctx.stroke(); }
+      } else { // 灰堆 / 纸团 / 碎瓷
+        if (k === 0) { ctx.beginPath(); ctx.moveTo(-7, 6); ctx.quadraticCurveTo(0, -6, 7, 6); ctx.closePath(); ctx.fill(); }
+        if (k === 1) { ctx.beginPath(); ctx.moveTo(-5, 5); ctx.lineTo(-3, -3); ctx.lineTo(1, -5); ctx.lineTo(5, 1); ctx.lineTo(3, 5); ctx.closePath(); ctx.fill(); }
+        if (k === 2) { ctx.beginPath(); ctx.moveTo(-5, 5); ctx.lineTo(0, -5); ctx.lineTo(5, 5); ctx.closePath(); ctx.fill(); }
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // 颜色明暗调整：f>1 提亮、f<1 压暗（#rrggbb 各通道乘系数后截断）
+  function shade(hex, f) {
+    const h = hex.replace('#', '');
+    const ch = s => Math.min(255, Math.round(parseInt(h.slice(s, s + 2), 16) * f));
+    return 'rgb(' + ch(0) + ',' + ch(2) + ',' + ch(4) + ')';
   }
 
   // 挂到 Game.render，保留 stub 冻结常量与 binRect
