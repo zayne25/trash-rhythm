@@ -125,14 +125,13 @@ Game.render = {
     (Game.TRASH || []).forEach((t) => getIcon(t.icon));
   };
 
-  // ④ 下落音符：100×100 方形瓦片（白底灰描边，绝不露出分类颜色防泄题）。
-  //    组长调整 2026-11-23（用户反馈"图标太小看不清"）：去掉瓦片内名称文字，
-  //    只放一张大图标——图标 PNG 本身自带垃圾名称标注，34px 时标注糊成一团，
-  //    放大到 88px 后图标形貌和名称都清晰可读；等比缩放防变形（素材非正方形），
+  // ④ 下落音符：84×84 方形瓦片（白底灰描边，绝不露出分类颜色防泄题）。
+  //    组长调整 2026-11-23：100×100 视觉偏大挤压纵向空间，缩到 84×84（内容 72px），
+  //    图标 PNG 自带名称标注仍清晰可读；等比 contain 缩放防变形（素材非正方形），
   //    图标未加载完成时回退为纯名称兜底。
   function drawNotes(ctx, t, speed) {
     const R = Game.render;
-    const TW = 100, TH = 100;
+    const TW = 84, TH = 84;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const n of Game.state.notes || []) {
@@ -144,7 +143,7 @@ Game.render = {
       const y = R.JUDGE_Y - dtn * speed;
       if (y < -TH / 2 - 4) continue;   // 还没进入可视区（瓦片变大，随高度修正）
       const left = n.x - TW / 2, top = y - TH / 2;
-      roundRect(ctx, left, top, TW, TH, 14);
+      roundRect(ctx, left, top, TW, TH, 12);
       ctx.fillStyle = palette.tileFill;
       ctx.fill();
       ctx.strokeStyle = palette.muted;

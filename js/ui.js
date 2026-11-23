@@ -81,6 +81,12 @@ Game.ui = {
     const total = st.notes ? st.notes.length : 0;
     const pct = total > 0 ? (st.judged / total) * 100 : 0;
     document.getElementById('hud-progress').style.width = pct.toFixed(1) + '%';
+
+    // 线上键盘焦点提示（组长 2026-11-23）：游戏装在预览面板 iframe 里、且当前
+    // 文档未持有键盘焦点时，keydown 根本不会派发进来——按键没反应、音符自动漏接。
+    // 此时显示提示条引导玩家"点击画面激活键盘"；本地顶层页面 hasFocus 恒为 true，不显示。
+    const hint = document.getElementById('input-hint');
+    if (hint) hint.classList.toggle('hidden', !(st.scene === 'playing' && !document.hasFocus()));
   },
 
   // 分类错误弹窗（wrongBin 时由 main.onJudge 调用）：

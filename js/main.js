@@ -173,6 +173,7 @@ window.Game = window.Game || { state: null };
     };
 
     Game.ui.startLevel(levelIdx);
+    Game.input.refocus();                    // 开局抢键盘焦点（线上 iframe 环境必修）
     Game.ui.showReadyGo();
     startLoop();
   }

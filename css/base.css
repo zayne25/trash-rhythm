@@ -284,6 +284,20 @@ kbd {
 }
 .ready-go.hidden { display: none; }
 
+/* 游戏画布内嵌在 iframe 时键盘未聚焦的提示条（浮在画布顶部，不挡判定线） */
+.input-hint {
+  position: absolute;
+  top: 10px; left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  margin: 0; padding: 7px 14px;
+  font-size: 12.5px; line-height: 1.5; color: #92400e;
+  background: #fef3c7; border: 1px solid #fcd34d; border-radius: 10px;
+  pointer-events: none;           /* 不拦截点击——点击要落到画面上完成聚焦 */
+}
+.input-hint.hidden { display: none; }
+#stage:focus { outline: none; }   /* 聚焦画布时不画系统蓝框，避免视觉污染 */
+
 /* 本地存储不可用时的菜单提示 */
 .storage-note {
   margin: 10px 0 0; padding: 8px 12px;

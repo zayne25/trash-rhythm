@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>垃圾分类大作战</title>
-<link rel="stylesheet" href="css/base.css?v=16">
+<link rel="stylesheet" href="css/base.css?v=17">
 </head>
 <body>
 
@@ -89,7 +89,8 @@
     </div>
     <div class="hud-progress-track"><div id="hud-progress"></div></div>
     <div class="stage-wrap">
-      <canvas id="stage" width="960" height="640"></canvas>
+      <canvas id="stage" width="960" height="640" tabindex="0"></canvas>
+      <p id="input-hint" class="input-hint hidden">⌨️ 键盘无响应？点击一下画面任意位置激活键盘</p>
       <div id="ready-go" class="ready-go hidden"></div>
       <div id="popup" class="popup hidden"></div>
       <div id="pause-overlay" class="overlay hidden">
@@ -149,18 +150,18 @@
 
   <!-- 数据（丙）：用 JS 而非 JSON，保证双击 index.html（file://）也能加载 -->
   <!-- ?v= 版本号用于强制刷新浏览器缓存，每次改动 JS 后把 v 加一 -->
-  <script src="data/trash.js?v=16"></script>
-  <script src="data/levels.js?v=16"></script>
+  <script src="data/trash.js?v=17"></script>
+  <script src="data/levels.js?v=17"></script>
 
   <!-- 模块（加载顺序不可调整：storage → audio → chart → judge → fx → render → input → ui → main） -->
-  <script src="js/storage.js?v=16"></script>
-  <script src="js/audio.js?v=16"></script>
-  <script src="js/chart.js?v=16"></script>
-  <script src="js/judge.js?v=16"></script>
-  <script src="js/effects.js?v=16"></script>
-  <script src="js/render.js?v=16"></script>
-  <script src="js/input.js?v=16"></script>
-  <script src="js/ui.js?v=16"></script>
-  <script src="js/main.js?v=16"></script>
+  <script src="js/storage.js?v=17"></script>
+  <script src="js/audio.js?v=17"></script>
+  <script src="js/chart.js?v=17"></script>
+  <script src="js/judge.js?v=17"></script>
+  <script src="js/effects.js?v=17"></script>
+  <script src="js/render.js?v=17"></script>
+  <script src="js/input.js?v=17"></script>
+  <script src="js/ui.js?v=17"></script>
+  <script src="js/main.js?v=17"></script>
 </body>
 </html>
