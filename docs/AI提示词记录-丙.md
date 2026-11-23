@@ -61,6 +61,23 @@
 
 ## 阶段四：组装联调
 
+**11月23日 · 键盘活性实测检测（hasFocus 不可靠，提示条改为"没收到按键就一直挂"）**
+
+- 提示词（用户反馈）：合并同步 master 后"现在是按键盘完全没有响应"。
+- 排查：① 全局错误探针 ERR=0、scene=playing；② 顶层窗口派发真实 KeyboardEvent
+  → score=100，键盘链路完好；③ 搭 iframe wrapper 模拟预览面板——合成事件进 iframe
+  也能判定（score=100），但 **hasFocus=false**，物理键盘事件只会投递给持有焦点的父页文档。
+  结论：上一版修复依赖 document.hasFocus() 显示提示条，但部分嵌入环境该值不可靠，
+  导致提示没出现，用户无从自救。
+- 我的修改：input.js 新增 keyboardAlive（开局置 false，收到任意真实 keydown 置 true，
+  每局 refocus 时重置）——用"实测有没有收到按键"替代"焦点状态推断"；ui.js 提示条件
+  改为 `playing && (!keyboardAlive || !hasFocus)`：只要键盘真没通，提示条一直挂着；
+  refocus 补 window.focus()；提示条加呼吸动画更醒目；v=18。
+- 验证：STAGE1（进游戏不按键）hint=SHOWN alive=false；STAGE2（派发真实 keydown）
+  score=100、hint=HIDDEN alive=true；iframe wrapper 截图确认提示条醒目可见。
+- 教训：**环境探测值（hasFocus/UA 等）只能当参考，"实测行为"才是判据**——
+  与"探针打 BOOT 标记区分脚本没执行/值不对"是同一方法论。
+
 **11月23日 · 线上"按键失灵反报漏接"= iframe 键盘焦点缺失（非判定时序缺陷）+ 瓦片缩至 84×84**
 
 - 提示词（用户要求）：
