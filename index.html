@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>垃圾分类大作战</title>
-<link rel="stylesheet" href="css/base.css?v=24">
+<link rel="stylesheet" href="css/base.css?v=27">
 </head>
 <body>
 
@@ -226,13 +226,51 @@
   <div id="screen-result" class="screen hidden">
     <div class="panel result-panel">
       <h2 id="result-title">结算</h2>
-      <div id="result-grade" class="grade">S</div>
+      <!-- 评级圆形徽章：外环与准确率环同一套配色/比例/动画，视觉呼应 -->
+      <div class="grade-badge">
+        <svg id="grade-ring" class="grade-ring" viewBox="0 0 96 96" aria-hidden="true">
+          <circle class="grade-ring-bg" cx="48" cy="48" r="42" fill="none" stroke="#dfeafa" stroke-width="5"/>
+          <circle id="grade-ring-fg" class="grade-ring-fg" cx="48" cy="48" r="42"
+                  fill="none" stroke="#2563eb" stroke-width="5" stroke-linecap="round"
+                  stroke-dasharray="263.89" stroke-dashoffset="263.89"/>
+        </svg>
+        <span id="result-grade" class="grade">S</span>
+      </div>
+      <!-- 判定分布条：本局 对/错/漏 一屏可见（数据来自 Game.state.counts） -->
+      <div id="verdict" class="verdict hidden">
+        <div class="verdict-bar">
+          <i id="v-ok" class="v-ok"></i><i id="v-wrong" class="v-wrong"></i><i id="v-miss" class="v-miss"></i>
+        </div>
+        <p id="verdict-legend" class="verdict-legend"></p>
+      </div>
       <div class="result-rows">
         <div><span>得分</span><b id="result-score">0</b></div>
-        <div><span>最大连击</span><b id="result-combo">0</b></div>
-        <div><span>准确率</span><b id="result-acc">0%</b></div>
+        <div>
+          <span>最大连击</span>
+          <span class="combo-wrap">
+            <b id="result-combo">0</b><span id="combo-stars" class="combo-stars hidden"></span>
+          </span>
+        </div>
+        <div>
+          <span>准确率</span>
+          <span class="acc-wrap">
+            <b id="result-acc">0%</b>
+            <!-- fill/stroke 全部内联：即使 base.css 被缓存成旧版，也不会渲染成实心黑圆 -->
+            <svg id="acc-ring" class="acc-ring" width="48" height="48" viewBox="0 0 48 48" aria-hidden="true">
+              <circle class="acc-ring-bg" cx="24" cy="24" r="20" fill="none" stroke="#dfeafa" stroke-width="5"/>
+              <circle id="acc-ring-fg" class="acc-ring-fg" cx="24" cy="24" r="20"
+                      fill="none" stroke="#2563eb" stroke-width="5" stroke-linecap="round"
+                      stroke-dasharray="125.66" stroke-dashoffset="125.66"/>
+            </svg>
+          </span>
+        </div>
         <div><span>本局用时</span><b id="result-time">00:00</b></div>
         <div><span>本关最高分</span><b id="result-best">0</b></div>
+      </div>
+      <!-- 得分对比条：本局得分相对历史最高分的位置，破纪录时填充变金色 -->
+      <div class="score-compare">
+        <div class="sc-bar"><i id="sc-fill"></i></div>
+        <span id="sc-label"></span>
       </div>
       <p id="result-record" class="record hidden">🎉 新纪录！</p>
       <div id="result-mistakes" class="mistakes hidden"></div>
@@ -263,25 +301,25 @@
       window.addEventListener('unhandledrejection', function (e) {
         show('Promise: ' + (e.reason && e.reason.message ? e.reason.message : e.reason));
       });
-      window.__buildTag = 'v3-20261123b';
+      window.__buildTag = 'v3-20261124a';
       console.log('[build] ' + window.__buildTag);
     })();
   </script>
 
   <!-- 数据（丙）：用 JS 而非 JSON，保证双击 index.html（file://）也能加载 -->
   <!-- ?v= 版本号用于强制刷新浏览器缓存，每次改动 JS 后把 v 加一 -->
-  <script src="data/trash.js?v=24"></script>
-  <script src="data/levels.js?v=24"></script>
+  <script src="data/trash.js?v=27"></script>
+  <script src="data/levels.js?v=27"></script>
 
   <!-- 模块（加载顺序不可调整：storage → audio → chart → judge → fx → render → input → ui → main） -->
-  <script src="js/storage.js?v=24"></script>
-  <script src="js/audio.js?v=24"></script>
-  <script src="js/chart.js?v=24"></script>
-  <script src="js/judge.js?v=24"></script>
-  <script src="js/effects.js?v=24"></script>
-  <script src="js/render.js?v=24"></script>
-  <script src="js/input.js?v=24"></script>
-  <script src="js/ui.js?v=24"></script>
-  <script src="js/main.js?v=24"></script>
+  <script src="js/storage.js?v=27"></script>
+  <script src="js/audio.js?v=27"></script>
+  <script src="js/chart.js?v=27"></script>
+  <script src="js/judge.js?v=27"></script>
+  <script src="js/effects.js?v=27"></script>
+  <script src="js/render.js?v=27"></script>
+  <script src="js/input.js?v=27"></script>
+  <script src="js/ui.js?v=27"></script>
+  <script src="js/main.js?v=27"></script>
 </body>
 </html>

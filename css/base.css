@@ -17,6 +17,13 @@
   --danger: #ef4444;
   --gold: #f59e0b;
 
+  /* 准确率/评级圆环分档色（A≥80 绿 / B 60-79 蓝 / C 40-59 橙 / D<40 红），
+     两处圆环共用，保持配色同步 */
+  --tier-a: #16a34a;
+  --tier-b: var(--accent);
+  --tier-c: var(--gold);
+  --tier-d: var(--danger);
+
   /* 四分类桶颜色（★冻结，与 render.js 的 BIN_COLORS 一一对应，禁止改动） */
   --bin-0: #3b82f6; /* 可回收物 */
   --bin-1: #ef4444; /* 有害垃圾 */
@@ -373,39 +380,45 @@ kbd {
 }
 .storage-note.hidden { display: none; }
 
-/* 结算页"答错回顾"：错题卡片纵向排列，可滚动，不撑爆结算面板 */
+/* 结算页"答错回顾"：轻量卡片 + 细滚动条，不再用整圈红框制造告警感 */
 .mistakes {
-  margin-top: 14px; padding-top: 10px;
-  border-top: 1px dashed var(--line);
-  max-height: 210px; overflow-y: auto;
+  margin-top: 16px; padding-top: 12px;
+  border-top: 1px solid var(--line);
+  max-height: 380px; overflow-y: auto; padding-bottom: 2px;
   display: flex; flex-direction: column; gap: 8px;
   text-align: left; width: 100%;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent-soft) transparent;
 }
-.mistakes h3 { margin: 0 0 2px; font-size: 14px; text-align: center; color: var(--text); }
+.mistakes::-webkit-scrollbar { width: 6px; }
+.mistakes::-webkit-scrollbar-track { background: transparent; }
+.mistakes::-webkit-scrollbar-thumb { background: var(--accent-soft); border-radius: 999px; }
+.mistakes h3 { margin: 0 0 4px; font-size: 13px; font-weight: 700; text-align: center; color: var(--muted); }
 .mistake-card {
-  background: var(--panel);
-  border: 1.5px solid var(--danger);
-  border-radius: 10px;
-  padding: 8px 12px;
-  font-size: 12.5px; line-height: 1.7; color: var(--text);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 12.5px; line-height: 1.6; color: var(--text);
 }
-/* 漏接 / 选错 区分（用户要求）：选错红系、漏接灰蓝系，卡片左侧色条 + 徽标 */
-.mistake-card.is-wrong { border-left: 4px solid #ef4444; }
+/* 漏接 / 选错 区分：只用左侧细色条 + 小徽标，不再整圈红框 */
+.mistake-card.is-wrong { border-left: 4px solid var(--danger); }
 .mistake-card.is-miss  { border-left: 4px solid #94a3b8; }
-.m-sub { margin: 12px 0 6px; font-size: 13px; }
-.m-sub-wrong { color: #ef4444; }
-.m-sub-miss  { color: #64748b; }
+.m-sub { margin: 6px 0 0; font-size: 12px; font-weight: 700; }
+.m-sub-wrong { color: var(--danger); }
+.m-sub-miss  { color: var(--muted); }
 .m-badge {
   flex: 0 0 auto;
-  font-size: 11px; font-weight: bold; line-height: 1;
-  padding: 4px 8px; border-radius: 6px;
+  font-size: 11px; font-weight: 700; line-height: 1;
+  padding: 4px 8px; border-radius: 999px;
 }
-.is-wrong .m-badge { color: #fff; background: #ef4444; }
-.is-miss  .m-badge { color: #fff; background: #94a3b8; }
-.mistake-card .m-name { font-weight: bold; font-size: 14px; display: flex; align-items: center; gap: 6px; }
-.mistake-card .m-icon { width: 30px; height: 30px; object-fit: contain; background: #fff; border-radius: 6px; flex: 0 0 auto; }
-.mistake-card .m-cat { font-weight: bold; }
-.mistake-card .m-tip { color: var(--muted, #64748b); font-size: 12px; margin-top: 2px; }
+.is-wrong .m-badge { color: var(--danger); background: #fef2f2; }
+.is-miss  .m-badge { color: var(--muted); background: #eef2f7; }
+.mistake-card .m-name { font-weight: 700; font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px; }
+.mistake-card .m-icon { width: 28px; height: 28px; object-fit: contain; background: var(--panel); border-radius: 8px; flex: 0 0 auto; padding: 2px; }
+.mistake-card .m-cat { font-weight: 700; }
+.mistake-card .m-tip { flex-basis: 100%; color: var(--muted); font-size: 12px; margin-top: 2px; }
 
 /* 遮罩面板（暂停 / 结算） */
 .overlay {
@@ -444,30 +457,124 @@ kbd {
 }
 .panel button.btn-ghost:hover { background: var(--panel-2); box-shadow: none; }
 
-/* 结算页 */
-.result-panel { margin: 40px auto; max-width: 440px; }
+/* ========== 结算页（丙 2026-11-23 美化）========== */
+.result-panel {
+  margin: 28px auto; max-width: 460px;
+  padding: 26px 30px;
+  border-radius: 22px;
+  box-shadow: 0 20px 54px rgba(37, 99, 235, 0.14);
+}
+.result-panel h2 { font-size: 19px; letter-spacing: 1px; }
+
+/* 评级圆形徽章：外环与准确率小环同配色、同比例、同动画，字母居中 */
+.grade-badge {
+  position: relative;
+  width: 96px; height: 96px;
+  margin: 12px auto 18px;
+  display: grid; place-items: center;
+}
+.grade-ring {
+  position: absolute; inset: 0;
+  width: 96px; height: 96px;
+  transform: rotate(-90deg);
+}
 .grade {
-  font-size: 76px; font-weight: 800; line-height: 1.1;
+  position: relative;
+  font-size: 42px; font-weight: 800; line-height: 1;
   color: var(--accent);
-  margin: 6px 0 16px;
-  text-shadow: 0 4px 18px rgba(37, 99, 235, 0.28);
 }
-/* 评级配色：ui.js 在 showResult 里按结果追加 grade-S / grade-A / grade-B / grade-C 类 */
-.grade-S { color: var(--gold); text-shadow: 0 4px 18px rgba(245, 158, 11, 0.35); }
+/* 评级字色：ui.js 在 showResult 里追加 grade-S/A/B/C 类 */
+.grade-S { color: var(--gold); }
 .grade-A { color: var(--accent); }
-.grade-B { color: #16a34a; }
-.grade-C { color: #9ca3af; }
-.result-rows { display: flex; flex-direction: column; gap: 10px; font-size: 15px; }
-.result-rows div {
-  display: flex; justify-content: space-between;
-  padding: 8px 14px;
+.grade-B { color: var(--tier-a); }
+.grade-C { color: #94a3b8; }
+
+/* 五列数据行：统一白底细描边、圆角，数值右对齐 */
+.result-rows { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.result-rows > div {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 9px 15px;
+  min-height: 42px;
   background: var(--panel-2);
-  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
 }
-.result-rows span { color: var(--muted); }
-.record { color: var(--gold); font-size: 14px; font-weight: bold; margin-top: 12px; }
+.result-rows > div > span:first-child { color: var(--muted); font-size: 13.5px; }
+.result-rows b { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
+
+/* 准确率环形进度环：48×48 SVG，浅灰底环 + 分档色进度环 */
+.acc-wrap { display: flex; align-items: center; gap: 10px; }
+.acc-wrap b { color: var(--accent); }
+.acc-ring {
+  margin: -8px 0;              /* 吃进行内边距，行高基本不变，不挤压错题回顾 */
+  transform: rotate(-90deg);   /* 从 12 点方向顺时针填充 */
+}
+.acc-ring-bg { stroke: var(--line); }
+/* 分档配色（JS 同时写内联 style.stroke，保证 CSS 缓存旧版时仍有颜色） */
+.acc-ring.lv-A .acc-ring-fg, .grade-ring.lv-A .grade-ring-fg { stroke: var(--tier-a); }
+.acc-ring.lv-B .acc-ring-fg, .grade-ring.lv-B .grade-ring-fg { stroke: var(--tier-b); }
+.acc-ring.lv-C .acc-ring-fg, .grade-ring.lv-C .grade-ring-fg { stroke: var(--tier-c); }
+.acc-ring.lv-D .acc-ring-fg, .grade-ring.lv-D .grade-ring-fg { stroke: var(--tier-d); }
+
+.record {
+  display: inline-block;
+  color: var(--gold); font-size: 13px; font-weight: 700;
+  background: #fffbeb; border: 1px solid #fde68a;
+  border-radius: 999px; padding: 4px 14px; margin-top: 12px;
+}
 .record.hidden { display: none !important; }
-.result-btns { margin-top: 18px; }
+
+/* 判定分布条（丙 2026-11-24）：对/错/漏 三段比例，颜色走已有变量 */
+.verdict { margin-bottom: 14px; }
+.verdict.hidden { display: none !important; }
+.verdict-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+.verdict-bar i { display: block; height: 100%; width: 0; }  /* 宽度由 JS 写入并做 0→目标动画 */
+.v-ok    { background: var(--tier-a); }
+.v-wrong { background: var(--danger); }
+.v-miss  { background: var(--bin-3); }
+.verdict-legend {
+  margin-top: 6px; font-size: 12px; color: var(--muted);
+  text-align: center; font-variant-numeric: tabular-nums;
+}
+
+/* 得分对比条（丙 2026-11-24）：本局得分相对历史最高分的位置，破纪录变金色 */
+.score-compare { margin-top: 12px; }
+.sc-bar {
+  height: 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.sc-bar i {
+  display: block; height: 100%; width: 0;   /* 宽度由 JS 写入并做 0→目标动画 */
+  background: var(--accent);
+  border-radius: 999px;
+}
+.sc-bar i.is-record { background: var(--gold); }
+#sc-label {
+  display: block; text-align: center;
+  font-size: 12px; color: var(--muted); margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 连击星星：金色 ★，最多 5 颗，轻量装饰 */
+.combo-wrap { display: flex; align-items: center; gap: 6px; }
+.combo-stars { color: var(--gold); font-size: 14px; letter-spacing: 2px; }
+
+/* 按钮并排，减少面板高度 */
+.result-btns { display: flex; gap: 10px; margin-top: 18px; }
+.result-btns button { width: auto; flex: 1; margin: 0; padding: 11px 0; font-size: 15px; }
+@media (max-width: 420px) {
+  .result-btns { flex-direction: column; }
+}
 
 @media (max-width: 640px) {
   .logo { font-size: 32px; letter-spacing: 4px; }

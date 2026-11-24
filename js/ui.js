@@ -226,6 +226,67 @@ Game.ui = {
     document.getElementById('result-score').textContent = st.score;
     document.getElementById('result-combo').textContent = st.maxCombo;
     document.getElementById('result-acc').textContent = Math.round(acc * 100) + '%';
+
+    // 判定分布条（丙 2026-11-24）：对/错/漏 三段比例条，一屏看清本局构成。
+    // 数据全部来自 Game.state.counts（judge.js 已维护 perfect/good/bad/wrongBin/miss）
+    const c = st.counts || {};
+    const okCnt = (c.perfect || 0) + (c.good || 0) + (c.bad || 0);
+    const wrongCnt = c.wrongBin || 0;
+    const missCnt = c.miss || 0;
+    const judged = okCnt + wrongCnt + missCnt;
+    const verdict = document.getElementById('verdict');
+    if (judged > 0) {
+      verdict.classList.remove('hidden');
+      const segs = [
+        { el: document.getElementById('v-ok'), v: okCnt },
+        { el: document.getElementById('v-wrong'), v: wrongCnt },
+        { el: document.getElementById('v-miss'), v: missCnt },
+      ];
+      segs.forEach(({ el }) => { el.style.transition = 'none'; el.style.width = '0%'; });
+      void verdict.getBoundingClientRect();   // 先归零再开过渡，重开一局也从头动画
+      segs.forEach(({ el, v }) => {
+        el.style.transition = 'width 0.7s ease-out';
+        el.style.width = (v / judged * 100).toFixed(2) + '%';
+      });
+      document.getElementById('verdict-legend').textContent =
+        '✓ 对 ' + okCnt + ' · ✗ 错 ' + wrongCnt + ' · ⏱ 漏 ' + missCnt;
+    } else {
+      verdict.classList.add('hidden');
+    }
+
+    // 连击星星（丙 2026-11-24）：轻量装饰反馈，1 连击 1 颗、封顶 5 颗，0 连击隐藏
+    const stars = Math.min(st.maxCombo || 0, 5);
+    const starEl = document.getElementById('combo-stars');
+    starEl.textContent = '★'.repeat(stars);
+    starEl.classList.toggle('hidden', stars === 0);
+
+    // 双环（评级徽章大环 + 准确率小环，丙 2026-11-23 美化）：
+    //   同一分档色、同一准确率比例、同一 0→目标值动画，视觉呼应；
+    //   颜色通过 CSS 变量 --tier-* 引用（色值只在 base.css 定义），并写内联 style.stroke，
+    //   即使浏览器把 base.css 缓存成旧版，SVG 也有内联 fill/stroke 兜底，不会退化成实心黑圆
+    const pct = Math.round(acc * 100);
+    const tier = pct >= 80 ? 'A' : pct >= 60 ? 'B' : pct >= 40 ? 'C' : 'D';
+    // 从 base.css 读分档色：读到就用，读不到（旧版 CSS 被缓存）就清掉内联 stroke，
+    // 让 SVG 自带的 stroke="#2563eb" 表现属性兜底，绝不出现实心黑圆或隐形的环
+    const stroke = getComputedStyle(document.documentElement)
+      .getPropertyValue('--tier-' + tier.toLowerCase()).trim();
+    const rings = [
+      { svg: document.getElementById('acc-ring'), fg: document.getElementById('acc-ring-fg'),
+        base: 'acc-ring', c: 125.66 },                    // 2πr, r=20
+      { svg: document.getElementById('grade-ring'), fg: document.getElementById('grade-ring-fg'),
+        base: 'grade-ring', c: 263.89 },                  // 2πr, r=42
+    ];
+    rings.forEach(({ svg, fg, base, c }) => {
+      // SVG 的 className 是只读 SVGAnimatedString，必须用 setAttribute
+      svg.setAttribute('class', base + ' lv-' + tier);
+      if (stroke) fg.style.stroke = stroke;
+      else fg.style.removeProperty('stroke');
+      fg.style.transition = 'none';
+      fg.style.strokeDashoffset = c;                     // 先归零，重开一局也从头动画
+      void fg.getBoundingClientRect();                   // 强制回流，让归零立即生效
+      fg.style.transition = 'stroke-dashoffset 0.9s ease-out';
+      fg.style.strokeDashoffset = c * (1 - pct / 100);
+    });
     // 本局用时（丙 2026-11-23）：非限时玩法的时长正向统计，结算页留档
     document.getElementById('result-time').textContent = this.fmtTime(st.elapsed || 0);
 
@@ -238,6 +299,22 @@ Game.ui = {
     document.getElementById('result-record').classList.toggle(
       'hidden', !(st.score > oldBest && st.score > 0)
     );
+
+    // 得分对比条（丙 2026-11-24）：本局得分相对历史最高分的位置；
+    // 破纪录时填充变金色与"新纪录"胶囊呼应。分母取 max(新旧最高分, 1)，
+    // 保证破纪录时本局能填满整条（旧纪录只到一半左右，位置差即超出幅度）
+    const denom = Math.max(newBest, st.score, 1);
+    const scFill = document.getElementById('sc-fill');
+    const isRecord = st.score > oldBest && st.score > 0;
+    scFill.style.transition = 'none';
+    scFill.style.width = '0%';
+    void scFill.getBoundingClientRect();
+    scFill.style.transition = 'width 0.7s ease-out';
+    scFill.style.minWidth = st.score > 0 ? '4px' : '0';  // 低分时也保留一小截可见填充
+    scFill.style.width = Math.min(st.score / denom * 100, 100).toFixed(2) + '%';
+    scFill.classList.toggle('is-record', isRecord);
+    document.getElementById('sc-label').textContent =
+      '本局 ' + st.score + ' · 历史最高 ' + newBest;
 
     // 答错回顾（用户要求：漏接和选错要区分展示）：
     //   ❌ 选错 = 按了键但分类错（wrongBin），重点看"应投入哪类"的知识点；
