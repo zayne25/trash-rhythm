@@ -57,6 +57,74 @@ Game.storage = {
       // localStorage 不可用：保留内存兜底，不阻断游戏
     }
   },
+
+  // ---- 收藏（知识库"我的收藏"标签用）：key 'trash-rhythm-fav'，值为垃圾 id 数组 ----
+  FAV_KEY: 'trash-rhythm-fav',
+
+  // 读收藏列表（异常/损坏时返回空数组）
+  favs() {
+    try {
+      const raw = localStorage.getItem(this.FAV_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(arr)) return arr;
+    } catch (e) { /* 落到空数组 */ }
+    return [];
+  },
+
+  isFav(id) {
+    return this.favs().indexOf(id) !== -1;
+  },
+
+  // 切换收藏状态，返回切换后是否已收藏（供 UI 即时刷新）
+  toggleFav(id) {
+    const list = this.favs();
+    const idx = list.indexOf(id);
+    if (idx === -1) {
+      list.push(id);
+    } else {
+      list.splice(idx, 1);
+    }
+    try {
+      localStorage.setItem(this.FAV_KEY, JSON.stringify(list));
+    } catch (e) { /* 持久化失败仅影响下次打开 */ }
+    return idx === -1;
+  },
+
+  // ---- 设置（BGM / 音效 / 音量）：key 'trash-rhythm-settings' ----
+  SET_KEY: 'trash-rhythm-settings',
+  DEFAULTS: { bgm: true, sfx: true, volume: 0.85 }, // 0.85 与 audio.js 的 MASTER_VOLUME 契约一致
+
+  // 读设置（缺项用默认值补齐，兼容旧数据）
+  settings() {
+    let saved = {};
+    try {
+      const raw = localStorage.getItem(this.SET_KEY);
+      if (raw) saved = JSON.parse(raw) || {};
+    } catch (e) { /* 落到默认值 */ }
+    return {
+      bgm: saved.bgm !== false,
+      sfx: saved.sfx !== false,
+      volume: typeof saved.volume === 'number' && saved.volume >= 0 && saved.volume <= 1
+        ? saved.volume : this.DEFAULTS.volume,
+    };
+  },
+
+  // 增量保存设置（patch 与现有值合并）
+  saveSettings(patch) {
+    const next = Object.assign(this.settings(), patch);
+    try {
+      localStorage.setItem(this.SET_KEY, JSON.stringify(next));
+    } catch (e) { /* 持久化失败仅影响下次打开 */ }
+    return next;
+  },
+
+  // 重置全部本地数据（设置弹窗"确认重置"调用）：最高分 / 收藏 / 设置一并清空
+  resetAll() {
+    this._mem = {};
+    [this.KEY, this.FAV_KEY, this.SET_KEY].forEach((k) => {
+      try { localStorage.removeItem(k); } catch (e) { /* 忽略 */ }
+    });
+  },
 };
 
 // 启动时探测一次，供 UI 提示用
