@@ -649,6 +649,31 @@
 - 未尽事项（需人工/网页端）：Gitee Pages 实名认证与开通、D-1 发布验证、录屏备份（乙）、
   3 分钟演示口播稿。
 
+### 11月24日 · 手机/电脑通用链接与触屏体验补齐
+
+- 提示词："手机电脑都能打开的网页链接"
+- AI 输出的问题：
+  ① 探测 `https://pan-aaa.gitee.io/trash-rhythm/` 返回 404，Pages 尚未开通；实名认证与
+  网页端点击「启动」无法用 git 命令完成，不能假称链接已可用；
+  ② 只给公网链接不够——课堂现场常常无外网，需要一条同 Wi-Fi 下手机可直接打开的局域网链接；
+  ③ 手机端虽已有 `pointerdown` 触屏分拣（input.js 按 960×640 逻辑坐标换算），但首页键位
+  提示与局内"键盘无响应"提示是键盘中心文案，触屏下 `keyboardAlive` 恒 false，提示会
+  一直挂着误导用户；④ CSS 的 `(pointer: coarse)` 媒体查询在桌面浏览器无法直接验证。
+- 我的修改：
+  ① 部署文档写清公网链接地址与 4 步开通流程（服务 → Gitee Pages → master → 启动），
+  并新增「通道 1.5 局域网链接」：`START.bat` 起的服务默认监听 `0.0.0.0:8000`，
+  手机连同一 Wi-Fi 打开 `http://<演示电脑IP>:8000/index.html`，附防火墙排查；
+  ② 首页键位提示按 `@media (pointer: coarse)` 切换为「👆 点按画面下方的分类桶即可分拣」；
+  `ui.updateHUD` 里触屏分支显示「👆 点按下方分类桶进行分拣」，用 `st.elapsed < 6`
+  在开局 6 秒后自动收起（elapsed 由 audio 时钟计算，不能手动赋值测试，验证时 stub
+  `Game.audio.getTime`）；
+  ③ 用 Playwright `run-code` + CDP `Emulation.setEmulatedMedia({features:[{name:'pointer',
+  value:'coarse'}]})` 与 `setTouchEmulationEnabled` 真机模拟粗指针，确认 `tips-kb: none`、
+  `tips-touch: inline`、局内引导 6 秒后隐藏；390×844 视口核对首页/关卡/游戏/结算
+  `body.scrollWidth === innerWidth` 无横向溢出、结算页 5 行 + 双环 + 分布条完整；
+  ④ `?v=28`、buildTag `v3-20261124b`，离线包重新打包（含新的启动说明与手机访问章节）。
+- 结论：公网链接需在 Gitee 网页端开通后生效；局域网链接与离线包**现在即可**供手机/电脑打开。
+
 ## 阶段五：部署与文档（待填）
 
 （待填）

@@ -184,8 +184,18 @@ Game.ui = {
     // "点击画面激活键盘"；收到按键（或 hasFocus 恢复）后消失。本地顶层页面按键即通，几乎不显示。
     const hint = document.getElementById('input-hint');
     if (hint) {
-      const dead = !Game.input.keyboardAlive || !document.hasFocus();
-      hint.classList.toggle('hidden', !(st.scene === 'playing' && dead));
+      // 手机/平板（粗指针）没有物理键盘，keyboardAlive 永远为 false，若沿用键盘提示
+      // 会一直挂着误导用户。触屏改显示"点按分类桶"引导，并在开局前 6 秒后自动收起。
+      const coarse = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+        || navigator.maxTouchPoints > 0;
+      if (coarse) {
+        hint.textContent = '👆 点按下方分类桶进行分拣';
+        hint.classList.toggle('hidden', !(st.scene === 'playing' && (st.elapsed || 0) < 6));
+      } else {
+        hint.textContent = '⌨️ 键盘无响应？点击一下画面任意位置激活键盘';
+        const dead = !Game.input.keyboardAlive || !document.hasFocus();
+        hint.classList.toggle('hidden', !(st.scene === 'playing' && dead));
+      }
     }
   },
 

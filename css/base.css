@@ -627,13 +627,18 @@ kbd {
 }
 .home-btn.primary:hover { box-shadow: 0 10px 22px rgba(37, 99, 235, 0.38); }
 
-/* 底部键位提示（一行小字） */
+/* 底部键位提示（一行小字）；触屏设备改显示"点按分类桶"引导 */
 .key-tips {
   position: relative;
   text-align: center;
   color: var(--muted);
   font-size: 13px;
   margin-top: 26px;
+}
+.tips-touch { display: none; }
+@media (pointer: coarse) {
+  .tips-kb { display: none; }
+  .tips-touch { display: inline; }
 }
 
 /* ========== 二级页（关卡选择 / 知识库）公共页头 ========== */
