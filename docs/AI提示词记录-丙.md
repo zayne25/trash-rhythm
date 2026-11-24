@@ -697,6 +697,31 @@
   ④ 交付物清单加入"单文件分享版"，产物随离线包一并交付；`release/` 已在 gitignore，
   脚本与产物只留在本地，改动仅文档提交（`af34769`）。
 
+### 11月24日 · GitHub Pages 公网链接开通（"手机也能玩、发给别人玩"的最终方案）
+
+- 提示词："我有 GitHub 账号" → 提供 fine-grained token（Contents/Pages 读写）与用户名
+  zayne25 → 网页端按指引完成 Pages 开通 → "做完了"。
+- AI 输出的问题：
+  ① `git push` 直连 `github.com:443` 被**连接重置**（api.github.com 却可达）——常规推送
+  走不通；② 空仓库调用 Git Data API（blob/tree/commit）返回 **409 "Git Repository is
+  empty"**，必须先有至少一个提交；③ Contents API 首提交带 `branch: 'master'` 返回
+  **"Branch master not found"**——空仓库不能指定尚不存在的分支，只能提交到仓库默认分支
+  （该账号默认分支是 `main` 而非 master）；④ Pages 开通 API（POST /pages）返回
+  **403 "Resource not accessible by personal access token"**，token 已含 Pages 读写
+  仍不够，网页端手动开通即可。
+- 我的修改：
+  ① 改走 **Git Data API 上传**：69 个文件 → base64 blob → tree → commit → 更新
+  refs/heads/main，完全绕开 git 协议端口（临时代码 `_ghpush.js`，用完即删）；
+  ② 空仓库先用 Contents API 提交 `.gitignore` 激活，且分支名动态读
+  `default_branch`，不硬编码 master；③ Pages 开通改为指导用户网页端
+  Settings → Pages → Deploy from a branch → main → Save；
+  ④ 交付并实测：`https://zayne25.github.io/trash-rhythm/` HTTP 200、buildTag
+  v3-20261124b、开局 `scene=playing`、知识库 44 卡图标 **44/44 全部加载**
+  （前两次采样 25/40 张是网络延迟，非 404）、控制台仅 favicon 404；
+  ⑤ 部署方案标注 GitHub Pages 为公网主通道并写明更新流程（git push 或 API 上传），
+  启动说明第六章换成可用链接；Gitee 侧 `af34769`/`f04c894` 保持同步。
+  安全：临时脚本已删除；提醒用户在 GitHub 上 **Revoke 该 token**（完成任务后不再需要）。
+
 ## 阶段五：部署与文档（待填）
 
 （待填）
