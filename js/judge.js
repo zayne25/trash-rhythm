@@ -7,6 +7,10 @@ Game.judge = (function () {
   const WIN = { perfect: 0.055, good: 0.115, bad: 0.180 };
   // 得分基数（冻结）
   const BASE = { perfect: 100, good: 60, bad: 30 };
+  // 环保能量：命中累积，主动技能消耗；不参与判定窗口与得分倍率
+  const ENERGY = { perfect: 10, good: 6, bad: 2, max: 100 };
+  const SKILL_COST = { hint: 30, slow: 50, shield: 70 };
+  const SKILL_TIME = { hint: 2.4, slow: 5, ramp: 0.4, slowFactor: 0.72 };
 
   // 连击倍率（冻结）：≥25 连击 ×1.5，≥10 连击 ×1.2
   function multFor(combo) {
@@ -57,6 +61,12 @@ Game.judge = (function () {
     s.judged = (s.judged || 0) + 1;
     s.counts[result] = (s.counts[result] || 0) + 1;
 
+    // 命中/勉强命中都攒能量；失误不攒，但护盾与演示模式可抵消扣命
+    if (ENERGY[result]) {
+      s.energy = Math.min(ENERGY.max, (s.energy || 0) + ENERGY[result]);
+    }
+
+    let shielded = false;
     if (result === 'perfect' || result === 'good') {
       s.combo = (s.combo || 0) + 1;
       s.score = (s.score || 0) + Math.round(BASE[result] * multFor(s.combo));
@@ -66,20 +76,64 @@ Game.judge = (function () {
       s.score = (s.score || 0) + Math.round(BASE.bad * multFor(s.combo || 0));
       s.combo = 0;
     } else {
-      // miss / wrongBin：重置连击并扣 1 命
+      // miss / wrongBin：重置连击；护盾或演示模式只挡扣命，不掩盖失误记录
       s.combo = 0;
-      s.lives = (typeof s.lives === 'number' ? s.lives : 3) - 1;
+      if (s.shieldActive) {
+        s.shieldActive = false;
+        shielded = true;
+        s.shieldUsed = (s.shieldUsed || 0) + 1;
+      } else if (!s.demo && typeof s.lives === 'number' && isFinite(s.lives)) {
+        s.lives -= 1;
+      }
     }
 
     // 交给 fx / ui / audio.sfx 挂钩（judge 自身不碰 DOM）
     if (typeof s.onJudge === 'function') {
-      s.onJudge({ note: note, result: result, delta: delta });
+      s.onJudge({ note: note, result: result, delta: delta, shielded: shielded });
     }
+  }
+
+  // 主动技能：只改视觉提示/下落观感/护盾状态，不碰 hitTime 与判定窗口
+  function useSkill(kind, t) {
+    const s = st();
+    if (!s || s.scene !== 'playing' || !SKILL_COST[kind]) return false;
+    const cost = SKILL_COST[kind];
+    if ((s.energy || 0) < cost) return false;
+    if (kind === 'shield' && s.shieldActive) return false;
+    if (kind === 'slow' && s.slowUntil && s.slowUntil > t) return false;
+
+    s.energy -= cost;
+    if (kind === 'hint') {
+      const note = (s.notes || []).find((n) => !n.judged && n.hitTime > t - WIN.bad);
+      if (!note) { s.energy += cost; return false; }
+      s.hintBin = note.bin;
+      s.hintUntil = Math.min(note.hitTime + 1.2, t + SKILL_TIME.hint);
+    } else if (kind === 'slow') {
+      s.slowFrom = t;
+      s.slowUntil = t + SKILL_TIME.slow;
+    } else if (kind === 'shield') {
+      s.shieldActive = true;
+    }
+    return true;
+  }
+
+  // 平滑减速系数：起止各 0.4s 渐变，命中瞬间仍在判定线上（hitTime 不变）
+  function speedFactor(t) {
+    const s = st();
+    if (!s || !s.slowUntil || t >= s.slowUntil) return 1;
+    const inP = Math.min(1, Math.max(0, (t - (s.slowFrom || 0)) / SKILL_TIME.ramp));
+    const outP = Math.min(1, Math.max(0, (s.slowUntil - t) / SKILL_TIME.ramp));
+    const p = Math.min(inP, outP);
+    return 1 + (SKILL_TIME.slowFactor - 1) * p;
   }
 
   return {
     WIN: WIN,
+    ENERGY: ENERGY,
+    SKILL_COST: SKILL_COST,
     multFor: multFor,
+    useSkill: useSkill,
+    speedFactor: speedFactor,
 
     // 玩家按下某个桶。bin: 0可回收 1有害 2厨余 3其他；t 来自 Game.audio.getTime()
     press(bin, t) {

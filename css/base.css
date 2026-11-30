@@ -44,6 +44,14 @@
   --bg-2-ocean: #cfe4ff;
   --accent-soft-ocean: #bfdbfe;
   --shadow-card: rgba(37, 99, 235, 0.10);
+
+  /* 成就外观：只替换强调色，始终保持蓝白浅色基调 */
+  --cosmetic-mint-accent: #0f9b8e;
+  --cosmetic-mint-accent-2: #14b8a6;
+  --cosmetic-mint-soft: #99f6e4;
+  --cosmetic-gold-accent: #b45309;
+  --cosmetic-gold-accent-2: #f59e0b;
+  --cosmetic-gold-soft: #fde68a;
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -71,6 +79,16 @@ body[data-theme="ocean"] {
   --bg-1: var(--bg-1-ocean);
   --bg-2: var(--bg-2-ocean);
   --accent-soft: var(--accent-soft-ocean);
+}
+body[data-cosmetic="mint"] {
+  --accent: var(--cosmetic-mint-accent);
+  --accent-2: var(--cosmetic-mint-accent-2);
+  --accent-soft: var(--cosmetic-mint-soft);
+}
+body[data-cosmetic="gold"] {
+  --accent: var(--cosmetic-gold-accent);
+  --accent-2: var(--cosmetic-gold-accent-2);
+  --accent-soft: var(--cosmetic-gold-soft);
 }
 body.large-text { --font-scale: 1.15; }
 body.reduce-motion *,
@@ -329,6 +347,60 @@ kbd {
   background: linear-gradient(90deg, var(--accent-2), var(--accent));
   border-radius: 3px;
   transition: width 0.2s linear;
+}
+
+/* 环保能量与主动技能：命中累积，按钮只在能量足够时可用 */
+.energy-track {
+  position: relative;
+  height: 18px;
+  margin: 0 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-2);
+  overflow: hidden;
+}
+.energy-track i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: linear-gradient(90deg, var(--accent-soft), var(--accent-2));
+  border-radius: inherit;
+  transition: width 0.18s linear;
+}
+.energy-track span {
+  position: relative;
+  display: block;
+  text-align: center;
+  font-size: calc(var(--report-fs-sm) * var(--font-scale));
+  font-weight: 700;
+  line-height: 16px;
+  color: var(--text);
+}
+.skill-bar {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 4px 10px;
+}
+.skill-bar button {
+  min-width: 86px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--accent);
+  font-family: inherit;
+  font-size: calc(var(--report-fs-sm) * var(--font-scale));
+  font-weight: 700;
+  cursor: pointer;
+}
+.skill-bar button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.skill-bar button.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-2);
 }
 
 /* 舞台卡片容器 */
@@ -1055,12 +1127,69 @@ kbd {
 }
 .btn-plain:hover { background: var(--panel-2); }
 
+/* ========== 章节地图 / 难度矩阵 ========== */
+.chapter-map {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 auto 12px;
+  max-width: 900px;
+}
+.chapter-node {
+  position: relative;
+  padding: 9px 10px 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.chapter-node:hover { transform: translateY(-2px); box-shadow: 0 6px 16px var(--shadow-card); }
+.chapter-node.done { border-color: var(--accent-2); background: var(--panel-2); }
+.chapter-node b { display: block; font-size: calc(var(--report-fs) * var(--font-scale)); }
+.chapter-node small { display: block; color: var(--muted); font-size: calc(var(--report-fs-sm) * var(--font-scale)); }
+.chapter-node .chapter-grade {
+  position: absolute; top: 8px; right: 8px;
+  color: var(--accent); font-weight: 800;
+}
+.chapter-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.chapter-tags span {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: calc(var(--report-fs-sm) * var(--font-scale));
+}
+.matrix-bars { display: flex; gap: 3px; margin-top: 5px; }
+.matrix-bars i {
+  height: 3px; flex: 1;
+  border-radius: 2px;
+  background: var(--line);
+}
+.matrix-bars i.on { background: var(--accent-2); }
+
 /* ========== 模式入口 / 成就排行 / 自定义关卡 ========== */
 .mode-panel {
   position: relative;
   display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
   margin: 4px auto 14px; max-width: 900px;
 }
+.mode-toggle {
+  display: none;
+  padding: 7px 16px;
+  border: 1px solid var(--accent-soft);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: inherit;
+  font-size: calc(var(--report-fs) * var(--font-scale));
+  font-weight: 700;
+  cursor: pointer;
+}
+.mode-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .mode-btn {
   padding: 7px 14px;
   border: 1px solid var(--line); border-radius: 999px;
@@ -1069,6 +1198,48 @@ kbd {
   font-weight: 700; cursor: pointer;
 }
 .mode-btn:hover { background: var(--panel-2); }
+
+.board-level {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: var(--panel-2);
+}
+.board-level b { color: var(--accent); }
+.board-level .level-track {
+  flex: 1; min-width: 100px; height: 6px;
+  border-radius: 999px; background: var(--line); overflow: hidden;
+}
+.board-level .level-track i {
+  display: block; height: 100%; background: var(--accent-2); border-radius: inherit;
+}
+.pk-row { display: flex; gap: 8px; margin-top: 12px; }
+.report-level {
+  margin-bottom: 6px;
+  color: var(--accent);
+  font-size: calc(var(--report-fs-sm) * var(--font-scale));
+  font-weight: 700;
+}
+.pk-row input {
+  flex: 1; min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: var(--panel-2); color: var(--text);
+  font-family: inherit;
+  font-size: calc(var(--report-fs-sm) * var(--font-scale));
+}
+.condition-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: calc(var(--report-fs-sm) * var(--font-scale));
+  font-weight: 600;
+}
 
 .board-achievements { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .board-achievements span {
@@ -1112,6 +1283,11 @@ kbd {
   .intro-grid { grid-template-columns: 1fr; }
   .wiki-grid { grid-template-columns: 1fr; }
   .page-title { font-size: 22px; }
+  .chapter-map { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mode-toggle { display: inline-flex; }
+  .mode-buttons { display: none; width: 100%; }
+  .mode-buttons.expanded { display: flex; }
+  .pk-row { flex-direction: column; }
 }
 
 /* ========== 手机游戏页布局适配（丙 2026-11-24） ==========
@@ -1135,6 +1311,8 @@ kbd {
   #hud-lives { font-size: 15px; letter-spacing: 1px; }
   .hud-btn { width: 38px; height: 38px; font-size: 16px; }
   .hud-progress-track { flex: 0 0 auto; margin: 0 10px 4px; }
+  .energy-track, .skill-bar { flex: 0 0 auto; margin-left: 10px; margin-right: 10px; }
+  .skill-bar button { min-width: 0; flex: 1; padding: 5px 4px; }
   .stage-wrap {
     flex: 1 1 auto; min-height: 0;
     padding: 0; border: 0; border-radius: 0; box-shadow: none;

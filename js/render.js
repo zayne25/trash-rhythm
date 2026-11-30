@@ -11,6 +11,7 @@ Game.render = {
   BIN_NAMES: ['可回收物', '有害垃圾', '厨余垃圾', '其他垃圾'],
   BIN_KEYS: ['D', 'F', 'J', 'K'],
   BIN_COLORS: ['#3b82f6', '#ef4444', '#22c55e', '#9ca3af'], // 与 css 变量 --bin-0~3 一致
+  showShapeMark: true, // 由设置弹窗写入，桶位形状标记开关
 
   binRect(i) {
     const B = this.BIN;
@@ -37,8 +38,12 @@ Game.render = {
       tileFill: v('--tile', '#ffffff'),   // 瓦片白底
       tileText: v('--tile-text', '#12325b'), // 瓦片深字
       binText: '#ffffff',                 // 桶内文字白色（压在彩色底上，四桶通用）
+      binColors: [v('--bin-0'), v('--bin-1'), v('--bin-2'), v('--bin-3')],
     };
   }
+
+  // 设置/主题切换后由 ui.applySettings 调用，确保画布颜色跟随 CSS 变量
+  Game.render.refreshPalette = function () { palette = null; };
 
   // #rrggbb → rgba(r,g,b,a)，用于给 CSS 变量色值叠加透明度
   function withAlpha(hex, a) {
@@ -134,12 +139,13 @@ Game.render = {
   function drawNotes(ctx, t, speed) {
     const R = Game.render;
     const TW = R.TILE || 82, TH = TW; // 竖屏由 Game.ui.applyStageLayout 放大（桌面仍 82）
+    const factor = Game.judge.speedFactor(t); // 减速技能只改视觉位置，hitTime 不变
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const n of Game.state.notes || []) {
       const dtn = n.hitTime - t;
       // 每颗音符可带自己的 speed（速度倍率/无尽模式）；旧谱面没有该字段时走关卡速度
-      const noteSpeed = n.speed || speed;
+      const noteSpeed = (n.speed || speed) * factor;
       // 绘制窗口随速度换算全屏行程，速度调慢后垃圾仍从顶端滑入
       if (dtn > (R.JUDGE_Y + TH / 2) / noteSpeed) break;
       if (n.judged) continue;          // 已判定的反馈交给 fx
@@ -176,6 +182,25 @@ Game.render = {
         ctx.font = Math.round(17 * TW / 82) + 'px ' + FONT;
         ctx.fillText(n.trash.name, n.x, y);
       }
+
+      // 条件分类卡：只标状态文字（如"严重沾油"），用中性描边，不泄露分类颜色
+      const condition = n.trash && n.trash.condition;
+      if (condition) {
+        const fs = Math.max(9, Math.round(10 * TW / 82));
+        ctx.font = 'bold ' + fs + 'px ' + FONT;
+        const pad = 4;
+        const cw = Math.min(TW - 8, ctx.measureText(condition).width + pad * 2);
+        const ch = fs + 6;
+        const cx = n.x - cw / 2, cy = top + TH - ch - 3;
+        roundRect(ctx, cx, cy, cw, ch, ch / 2);
+        ctx.fillStyle = palette.tileFill;
+        ctx.fill();
+        ctx.strokeStyle = palette.muted;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = palette.tileText;
+        ctx.fillText(condition, n.x, cy + ch / 2 + 0.5);
+      }
     }
   }
 
@@ -183,14 +208,16 @@ Game.render = {
   //    竖屏适配（丙 2026-11-24）：整桶改在 190×110 的"设计坐标系"里绘制，再按 binRect
   //    的 w/h 做一次 ctx.scale —— 桌面 w=190/h=110 时缩放比为 1，画面逐像素不变；
   //    竖屏 applyStageLayout 把 binRect 改成均分宽度、更高的桶区，桶与字自动等比放大。
-  function drawBins(ctx, st) {
+  function drawBins(ctx, st, t) {
     const R = Game.render;
     const now = performance.now(); // 仅用于按下高亮的视觉反馈，判定时间仍走 audio.getTime()
+    const hintBin = st.hintUntil > t ? st.hintBin
+      : st.demo ? nextHintBin(t) : null;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (let i = 0; i < 4; i++) {
       const r = R.binRect(i);
-      const color = R.BIN_COLORS[i];
+      const color = (palette.binColors && palette.binColors[i]) || R.BIN_COLORS[i];
       const pressed = st.pressedBin === i && st.pressedAt != null && now - st.pressedAt < 130;
       ctx.save();
       ctx.translate(r.x, r.y);
@@ -257,6 +284,8 @@ Game.render = {
         ctx.fillText(R.BIN_NAMES[i], cx, 74);
       }
       drawBinItems(ctx, i, cx, 97);
+      if (R.showShapeMark) drawShapeMark(ctx, i, cx);
+      if (hintBin === i) drawHintOutline(ctx, t);
 
       // 键位角标：桶右侧分类色圆片 + 白字（位置仍在 binRect 内）
       const kx = 190 - 16, ky = 14;
@@ -284,6 +313,47 @@ Game.render = {
       }
       ctx.restore();
     }
+  }
+
+  // 桶位形状标记：四种中性几何形，色盲/低龄玩家也能区分桶位（不泄露垃圾答案）
+  function drawShapeMark(ctx, bin, cx) {
+    ctx.save();
+    ctx.translate(cx - 66, 46);
+    ctx.strokeStyle = palette.binText;
+    ctx.fillStyle = palette.binText;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (bin === 0) { ctx.arc(0, 0, 6, 0, Math.PI * 2); ctx.stroke(); }
+    else if (bin === 1) {
+      ctx.moveTo(0, -7); ctx.lineTo(7, 6); ctx.lineTo(-7, 6); ctx.closePath(); ctx.stroke();
+    } else if (bin === 2) {
+      ctx.moveTo(0, -7); ctx.lineTo(7, 0); ctx.lineTo(0, 7); ctx.lineTo(-7, 0);
+      ctx.closePath(); ctx.fill();
+    } else {
+      ctx.rect(-6, -6, 12, 12); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 提示/演示高亮：虚线外框 + 问号，颜色取主题强调色，不使用分类色
+  function drawHintOutline(ctx, t) {
+    ctx.save();
+    ctx.setLineDash([7, 5]);
+    ctx.lineDashOffset = -t * 18;
+    ctx.strokeStyle = palette.accent;
+    ctx.lineWidth = 3;
+    roundRect(ctx, 0, 0, 190, 110, 12);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 演示模式：自动指向下一颗未判音符的正确桶（只读，不改状态）
+  function nextHintBin(t) {
+    const notes = (Game.state && Game.state.notes) || [];
+    for (const n of notes) {
+      if (!n.judged && n.hitTime > t - Game.judge.WIN.bad) return n.bin;
+    }
+    return null;
   }
 
   // 桶身路径：上宽下窄梯形 + 底部圆角（只建路径，供填充/描边/高亮复用）
@@ -423,7 +493,7 @@ Game.render = {
       drawGrid(ctx, t, st.level);
       drawJudgeLine(ctx, t, st.level.bpm);
       drawNotes(ctx, t, st.level.speed);
-      drawBins(ctx, st);
+      drawBins(ctx, st, t);
       ctx.restore();
     },
   });
