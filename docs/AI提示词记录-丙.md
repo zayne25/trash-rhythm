@@ -852,6 +852,42 @@
 - 待协作（跨模块，需群内同步契约后再做）：甲实现 `Game.audio.setVolume(v)` 并加判定偏移、
   甲提供动态谱面/错题特训的 pool 参数；乙扩大触屏热区；这些均未在本轮越权修改。
 
+**11月30日 · 全模块推进：动态谱面 / 模式扩展 / 音频分层 / 对战排行分享**
+
+- 提示词（用户原文）：
+  "全部完成，不分甲乙丙界限。"
+- AI 输出的问题：
+  ① 用户明确取消了"甲乙丙"的模块边界，但**接口契约与时间源仍不能破**：
+  `Game.audio.getTime()` 依然是唯一判定时间，`judge.js` 的 55/115/180ms 窗口未改；
+  ② 原 `chart.generate(level,pool)`、`main.newRun(levelIdx)`、`ui.startLevel(idx)`
+  都是两参数/一参数调用，直接改签名会让老关卡卡片失效；
+  ③ 原 BGM 只有一个 master GainNode，设置页此前 `setVolume` 缺失，
+  简单地把 BGM 开关做成总音量 0 会连音效一起静音；
+  ④ 双人对战若做真分屏需要重写 canvas 布局与状态机，成本过高且手机分屏不可读；
+  ⑤ 沙箱仍然禁止 localhost 端口绑定与 `file:` 协议，真实浏览器回归继续受阻。
+- 我的修改：
+  ① `audio.js`：新增 BGM/SFX 双 GainNode、`setVolume/setBgmEnabled/setSfxEnabled`、
+  `setIntensity(combo)` 连击分层、按 `level.theme` 切换程序化五声音阶，
+  仍然 100% WebAudio 合成、无外部音频；
+  ② `judge.js`：只给 `press` 加 `inputOffsetMs` 校准（正值=按键偏晚时前移），
+  判定窗口/倍率/扣命规则一字未改；
+  ③ `chart.js`：`generate(level,pool,opts)` 可选第三参数，加入种子 RNG、
+  ±1 网格抖动、`endless` 密度爬升、`seedForDate()`；旧调用行为不变；
+  ④ `levels.js`：新增易错特训/节日限定/回收处理厂三关 + 无尽/每日配置与剧情文案；
+  ⑤ `main.js`：`newRun(levelIdx,opts)` 支持模式、种子、速度倍率、自定义池、双人接力，
+  onJudge 接入连击分层、首次答对知识提示音/语音播报、可回收物再生动画；
+  ⑥ `input.js` 触屏热区扩大；`render.js` 支持每颗音符独立速度；`effects.js` 新增再生动画；
+  ⑦ `ui.js`：模式入口、场景卡、语音播报、成就解锁、本地排行榜导入导出、
+  Canvas 成绩海报、双人对战接力、自定义关卡表单，以及判定偏移/速度/语音设置；
+  ⑧ `storage.js`：新增排行榜/成就/自定义关卡存储；`css/base.css` 补模式面板与弹窗样式；
+  `index.html` 补 3 关、模式按钮、三个弹窗与设置项，`?v=33`/buildTag `v3-20261130g`。
+- 验证：`node --check` 全量 JS 通过，ReadLints 无诊断；Node 桩实测——
+  同种子谱面 offset 完全一致、不同种子不同、无尽生成 160 颗、
+  判定偏移 +100ms 下 1.1s 按键被判 perfect、排行榜/成就读写正常，
+  音频设置在无 AudioContext 环境调用不抛错；单文件版与离线包重建。
+- 取舍说明：双人对战采用"同一挑战码接力比分数"而非分屏，保证手机端可读、无需联网；
+  "云端排行榜"降级为本地榜 + JSON 导入导出，避免引入后端与隐私风险。
+
 ## 阶段五：部署与文档（待填）
 
 （待填）

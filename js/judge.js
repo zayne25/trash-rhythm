@@ -86,10 +86,13 @@ Game.judge = (function () {
       const s = st();
       if (!s || !s.notes || !s.notes.length) return null;
 
-      const note = findTarget(t);
+      // 判定偏移（设置页校准）：正值 = 玩家习惯按晚，把按键时间向前修正；
+      // 只影响手动 press，不改 auto-miss 与 Game.audio.getTime() 时间源。
+      const adjustedT = t - ((s.inputOffsetMs || 0) / 1000);
+      const note = findTarget(adjustedT);
       if (!note) return null;                  // 空按
 
-      const delta = note.hitTime - t;          // 正数 = 按早了
+      const delta = note.hitTime - adjustedT;  // 正数 = 按早了
       const result = note.bin !== bin ? 'wrongBin' : gradeOf(Math.abs(delta));
       apply(note, result, delta);
       return { note: note, result: result, delta: delta };

@@ -138,11 +138,12 @@ Game.render = {
     ctx.textBaseline = 'middle';
     for (const n of Game.state.notes || []) {
       const dtn = n.hitTime - t;
-      // 组长热修 2026-11-18（乙重构时请吸收本行）：绘制窗口不能写死 2.2s——
-      // 必须随 speed 换算全屏行程，否则速度调慢后垃圾会在半空凭空出现而非从顶端滑入
-      if (dtn > (R.JUDGE_Y + TH / 2) / speed) break; // 谱面按 offset 升序，后面更远，直接截断
+      // 每颗音符可带自己的 speed（速度倍率/无尽模式）；旧谱面没有该字段时走关卡速度
+      const noteSpeed = n.speed || speed;
+      // 绘制窗口随速度换算全屏行程，速度调慢后垃圾仍从顶端滑入
+      if (dtn > (R.JUDGE_Y + TH / 2) / noteSpeed) break;
       if (n.judged) continue;          // 已判定的反馈交给 fx
-      const y = R.JUDGE_Y - dtn * speed;
+      const y = R.JUDGE_Y - dtn * noteSpeed;
       if (y < -TH / 2 - 4) continue;   // 还没进入可视区（瓦片变大，随高度修正）
       const left = n.x - TW / 2, top = y - TH / 2;
 

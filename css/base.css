@@ -1055,6 +1055,56 @@ kbd {
 }
 .btn-plain:hover { background: var(--panel-2); }
 
+/* ========== 模式入口 / 成就排行 / 自定义关卡 ========== */
+.mode-panel {
+  position: relative;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+  margin: 4px auto 14px; max-width: 900px;
+}
+.mode-btn {
+  padding: 7px 14px;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: var(--panel); color: var(--accent);
+  font-family: inherit; font-size: calc(var(--report-fs-sm) * var(--font-scale));
+  font-weight: 700; cursor: pointer;
+}
+.mode-btn:hover { background: var(--panel-2); }
+
+.board-achievements { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.board-achievements span {
+  padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--panel-2); color: var(--accent);
+  font-size: calc(var(--report-fs-sm) * var(--font-scale));
+}
+.board-list { max-height: 220px; overflow-y: auto; text-align: left; }
+.board-list div {
+  display: flex; justify-content: space-between; gap: 8px;
+  padding: 5px 8px; border-bottom: 1px solid var(--line);
+  font-size: calc(var(--report-fs-sm) * var(--font-scale));
+}
+.board-tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
+.board-io {
+  width: 100%; min-height: 64px; margin-top: 10px;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: var(--panel-2); color: var(--text);
+  font-family: inherit; font-size: calc(var(--report-fs-sm) * var(--font-scale));
+  padding: 8px;
+}
+.custom-form label { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+.custom-form input[type="text"], .custom-form input[type="number"], .custom-form select {
+  width: 150px; padding: 5px 8px;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel-2); color: var(--text); font-family: inherit;
+}
+.custom-form .custom-check { justify-content: flex-start; }
+.custom-form .home-btn { width: 100%; margin-top: 10px; }
+
+.result-share { margin-top: 12px; text-align: center; }
+.result-share canvas {
+  max-width: 100%; height: auto; border-radius: 12px;
+  border: 1px solid var(--line); margin-top: 8px;
+}
+
 /* 小屏适配 */
 @media (max-width: 640px) {
   .home-menu { grid-template-columns: 1fr; }
