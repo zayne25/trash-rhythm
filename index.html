@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>垃圾分类大作战</title>
-<link rel="stylesheet" href="css/base.css?v=37">
+<link rel="stylesheet" href="css/base.css?v=38">
 </head>
 <body>
 
@@ -322,25 +322,63 @@
 
   <!-- 成就与排行榜弹窗 -->
   <div id="modal-board" class="modal-mask hidden">
-    <div class="modal">
+    <div class="modal modal-board">
       <button class="modal-close" data-close="modal-board" aria-label="关闭">×</button>
-      <h2>🏆 成就与排行</h2>
-      <div class="modal-body">
-        <div id="board-level" class="board-level"></div>
-        <div id="board-achievements" class="board-achievements"></div>
-        <h3>本机排行榜 Top 20</h3>
-        <div id="board-list" class="board-list"></div>
-        <div class="board-tools">
-          <button id="btn-export-board" class="btn-plain">导出成绩</button>
-          <button id="btn-import-board" class="btn-plain">导入成绩</button>
-          <button id="btn-monthly-report" class="btn-plain">月度学习报告</button>
-          <button id="btn-share-poster" class="btn-plain">生成分享海报</button>
+      <header class="board-head">
+        <span class="board-head-icon" aria-hidden="true">🏆</span>
+        <div>
+          <h2>成就与排行</h2>
+          <p>记录成长、查看成绩，和朋友异步 PK</p>
         </div>
-        <div class="pk-row">
-          <input id="pk-code" type="text" placeholder="输入朋友发来的挑战码" maxlength="24">
-          <button id="btn-pk-start" class="btn-plain">开始异步 PK</button>
+      </header>
+
+      <div class="modal-body board-body">
+        <section class="board-card board-summary" aria-labelledby="board-level-title">
+          <div class="board-card-head">
+            <h3 id="board-level-title">成长概览</h3>
+            <span>每 200 XP 升 1 级</span>
+          </div>
+          <div id="board-level" class="board-level"></div>
+        </section>
+
+        <div class="board-grid">
+          <section class="board-card board-rank" aria-labelledby="board-rank-title">
+            <div class="board-card-head">
+              <h3 id="board-rank-title">本机排行榜</h3>
+              <span>Top 20</span>
+            </div>
+            <div id="board-list" class="board-list"></div>
+          </section>
+
+          <section class="board-card board-badges" aria-labelledby="board-achievement-title">
+            <div class="board-card-head">
+              <h3 id="board-achievement-title">成就墙</h3>
+              <span id="board-achievement-count">0 / 0</span>
+            </div>
+            <div id="board-achievements" class="board-achievements"></div>
+          </section>
         </div>
-        <textarea id="board-io" class="board-io" placeholder="导入时把成绩 JSON 粘贴到这里"></textarea>
+
+        <section class="board-card board-actions" aria-labelledby="board-tools-title">
+          <div class="board-card-head">
+            <h3 id="board-tools-title">成绩工具</h3>
+            <span>数据仅保存在本机</span>
+          </div>
+          <div class="board-tools">
+            <button id="btn-export-board" class="btn-plain">导出成绩</button>
+            <button id="btn-import-board" class="btn-plain">导入成绩</button>
+            <button id="btn-monthly-report" class="btn-plain">月度学习报告</button>
+            <button id="btn-share-poster" class="btn-plain">生成分享海报</button>
+          </div>
+          <div class="pk-row">
+            <input id="pk-code" type="text" placeholder="输入朋友发来的挑战码" maxlength="24" aria-label="挑战码">
+            <button id="btn-pk-start" class="btn-plain">开始异步 PK</button>
+          </div>
+          <div class="board-report-wrap">
+            <label for="board-io">成绩 / 月度报告</label>
+            <textarea id="board-io" class="board-io" placeholder="导入时把成绩 JSON 粘贴到这里"></textarea>
+          </div>
+        </section>
       </div>
     </div>
   </div>
@@ -490,25 +528,25 @@
       window.addEventListener('unhandledrejection', function (e) {
         show('Promise: ' + (e.reason && e.reason.message ? e.reason.message : e.reason));
       });
-      window.__buildTag = 'v3-20261130k';
+      window.__buildTag = 'v3-20261130l';
       console.log('[build] ' + window.__buildTag);
     })();
   </script>
 
   <!-- 数据（丙）：用 JS 而非 JSON，保证双击 index.html（file://）也能加载 -->
   <!-- ?v= 版本号用于强制刷新浏览器缓存，每次改动 JS 后把 v 加一 -->
-  <script src="data/trash.js?v=37"></script>
-  <script src="data/levels.js?v=37"></script>
+  <script src="data/trash.js?v=38"></script>
+  <script src="data/levels.js?v=38"></script>
 
   <!-- 模块（加载顺序不可调整：storage → audio → chart → judge → fx → render → input → ui → main） -->
-  <script src="js/storage.js?v=37"></script>
-  <script src="js/audio.js?v=37"></script>
-  <script src="js/chart.js?v=37"></script>
-  <script src="js/judge.js?v=37"></script>
-  <script src="js/effects.js?v=37"></script>
-  <script src="js/render.js?v=37"></script>
-  <script src="js/input.js?v=37"></script>
-  <script src="js/ui.js?v=37"></script>
-  <script src="js/main.js?v=37"></script>
+  <script src="js/storage.js?v=38"></script>
+  <script src="js/audio.js?v=38"></script>
+  <script src="js/chart.js?v=38"></script>
+  <script src="js/judge.js?v=38"></script>
+  <script src="js/effects.js?v=38"></script>
+  <script src="js/render.js?v=38"></script>
+  <script src="js/input.js?v=38"></script>
+  <script src="js/ui.js?v=38"></script>
+  <script src="js/main.js?v=38"></script>
 </body>
 </html>

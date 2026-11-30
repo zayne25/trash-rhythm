@@ -656,13 +656,19 @@ Game.ui = {
     document.querySelectorAll('#set-cosmetic option').forEach((opt) => {
       opt.disabled = unlocked.indexOf(opt.value) === -1;
     });
+    const total = Object.keys(this.ACHIEVEMENTS).length;
+    const countEl = document.getElementById('board-achievement-count');
+    if (countEl) countEl.textContent = got.length + ' / ' + total + ' 已解锁';
     document.getElementById('board-achievements').innerHTML = got.length
       ? got.map((id) => '<span>' + (this.ACHIEVEMENTS[id] || id) + '</span>').join('')
       : '<span>还没有成就，先玩一局吧！</span>';
     const list = Game.storage.leaderboard();
     document.getElementById('board-list').innerHTML = list.length
-      ? list.map((e, i) => '<div><span>' + (i + 1) + '. ' + (e.name || '玩家') +
-          ' · ' + (e.level || e.mode || '关卡') + '</span><b>' + (e.score || 0) + '</b></div>').join('')
+      ? list.map((e, i) =>
+        '<div><span class="rank-badge">' + (i + 1) + '</span>'
+        + '<span class="entry-main"><b>' + (e.name || '玩家') + '</b>'
+        + '<small>' + (e.level || e.mode || '关卡') + '</small></span>'
+        + '<b class="entry-score">' + (e.score || 0) + '</b></div>').join('')
       : '<div>暂无成绩，快去刷新纪录！</div>';
   },
 
