@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>垃圾分类大作战</title>
-<link rel="stylesheet" href="css/base.css?v=35">
+<link rel="stylesheet" href="css/base.css?v=36">
 </head>
 <body>
 
@@ -53,91 +53,127 @@
       <span class="orb orb-0"></span>
       <span class="orb orb-2"></span>
     </div>
+
     <header class="page-head">
       <button class="btn-back" data-back="menu">← 返回首页</button>
-      <h2 class="page-title">选择关卡</h2>
+      <div class="page-title-wrap">
+        <h2 class="page-title">选择关卡</h2>
+        <p class="page-subtitle">跟着节拍完成分类，逐步挑战更复杂的场景</p>
+      </div>
+      <span class="page-count">6 个章节 · 10 种玩法</span>
     </header>
 
-    <div id="chapter-map" class="chapter-map"></div>
-
-    <div class="level-list">
-      <button class="level-card" data-level="0">
-        <span class="lv-no">01</span>
-        <span class="lv-main">
-          <span class="lv-name">环保新人</span>
-          <span class="lv-desc">慢速节拍 · 认识四分类</span>
-        </span>
-        <span class="lv-right">
-          <span class="lv-dots" aria-hidden="true"><i class="on"></i><i></i><i></i></span>
-          <span class="lv-best" data-best="0">最高分 --</span>
-        </span>
-      </button>
-      <button class="level-card" data-level="1">
-        <span class="lv-no">02</span>
-        <span class="lv-main">
-          <span class="lv-name">分类能手</span>
-          <span class="lv-desc">节奏加快 · 半拍音符</span>
-        </span>
-        <span class="lv-right">
-          <span class="lv-dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span>
-          <span class="lv-best" data-best="1">最高分 --</span>
-        </span>
-      </button>
-      <button class="level-card" data-level="2">
-        <span class="lv-no">03</span>
-        <span class="lv-main">
-          <span class="lv-name">环保大师</span>
-          <span class="lv-desc">高速高密度 · 手感考验</span>
-        </span>
-        <span class="lv-right">
-          <span class="lv-dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span>
-          <span class="lv-best" data-best="2">最高分 --</span>
-        </span>
-      </button>
-      <button class="level-card" data-level="3">
-        <span class="lv-no">04</span>
-        <span class="lv-main">
-          <span class="lv-name">易错特训</span>
-          <span class="lv-desc">高频误区 · 专治“我以为”</span>
-        </span>
-        <span class="lv-right"><span class="lv-best" data-best="3">最高分 --</span></span>
-      </button>
-      <button class="level-card" data-level="4">
-        <span class="lv-no">05</span>
-        <span class="lv-main">
-          <span class="lv-name">节日限定</span>
-          <span class="lv-desc">半拍网格 · 节庆场景</span>
-        </span>
-        <span class="lv-right"><span class="lv-best" data-best="4">最高分 --</span></span>
-      </button>
-      <button class="level-card" data-level="5">
-        <span class="lv-no">06</span>
-        <span class="lv-main">
-          <span class="lv-name">回收处理厂</span>
-          <span class="lv-desc">最终章节 · 全类型混合</span>
-        </span>
-        <span class="lv-right"><span class="lv-best" data-best="5">最高分 --</span></span>
-      </button>
-    </div>
-
-    <div class="mode-panel">
-      <button id="mode-toggle" class="mode-toggle" aria-expanded="false">更多模式 ▾</button>
-      <div id="mode-buttons" class="mode-buttons">
-        <button class="mode-btn" data-mode="endless">♾ 无尽生存</button>
-        <button class="mode-btn" data-mode="daily">📅 每日挑战</button>
-        <button class="mode-btn" data-mode="weekly">🗓 每周挑战</button>
-        <button class="mode-btn" data-mode="training">📕 错题特训</button>
-        <button class="mode-btn" data-mode="demo">🎓 演示模式</button>
-        <button class="mode-btn" data-mode="duel">👥 双人对战</button>
-        <button class="mode-btn" data-mode="coop">🤝 四人合作</button>
-        <button class="mode-btn" data-mode="pk">⚔ 异步 PK</button>
-        <button class="mode-btn" data-mode="custom">🛠 自定义关卡</button>
-        <button class="mode-btn" data-mode="board">🏆 成就与排行</button>
+    <section class="quick-panel" aria-labelledby="quick-title">
+      <div class="section-heading">
+        <div>
+          <h3 id="quick-title">选择玩法</h3>
+          <p>主线之外，一键进入挑战、课堂与合作玩法</p>
+        </div>
+        <button id="mode-toggle" class="mode-toggle" aria-expanded="false">更多模式 ▾</button>
       </div>
-    </div>
+      <div class="mode-panel">
+        <div id="mode-buttons" class="mode-buttons">
+          <button class="mode-btn" data-mode="endless">♾ 无尽生存</button>
+          <button class="mode-btn" data-mode="daily">📅 每日挑战</button>
+          <button class="mode-btn" data-mode="weekly">🗓 每周挑战</button>
+          <button class="mode-btn" data-mode="training">📕 错题特训</button>
+          <button class="mode-btn" data-mode="demo">🎓 演示模式</button>
+          <button class="mode-btn" data-mode="duel">👥 双人对战</button>
+          <button class="mode-btn" data-mode="coop">🤝 四人合作</button>
+          <button class="mode-btn" data-mode="pk">⚔ 异步 PK</button>
+          <button class="mode-btn" data-mode="custom">🛠 自定义关卡</button>
+          <button class="mode-btn" data-mode="board">🏆 成就与排行</button>
+        </div>
+      </div>
+    </section>
 
-    <div class="help">
-      <p>垃圾落到判定线那一刻按对应的桶：越准分越高；按错桶会扣一条命，答案收进结算页"答错回顾"。</p>
+    <div class="levels-layout">
+      <main class="levels-main" aria-labelledby="levels-title">
+        <div class="section-heading section-heading--row">
+          <div>
+            <h3 id="levels-title">主线关卡</h3>
+            <p>按顺序体验六个场景，也可以直接选择任意章节</p>
+          </div>
+          <span class="section-tag">新玩家建议从 01 开始</span>
+        </div>
+
+        <div class="level-list">
+          <button class="level-card" data-level="0">
+            <span class="lv-no">01</span>
+            <span class="lv-main">
+              <span class="lv-name">环保新人</span>
+              <span class="lv-desc">慢速节拍 · 认识四分类</span>
+            </span>
+            <span class="lv-right">
+              <span class="lv-dots" aria-hidden="true"><i class="on"></i><i></i><i></i></span>
+              <span class="lv-best" data-best="0">最高分 --</span>
+            </span>
+          </button>
+          <button class="level-card" data-level="1">
+            <span class="lv-no">02</span>
+            <span class="lv-main">
+              <span class="lv-name">分类能手</span>
+              <span class="lv-desc">节奏加快 · 半拍音符</span>
+            </span>
+            <span class="lv-right">
+              <span class="lv-dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span>
+              <span class="lv-best" data-best="1">最高分 --</span>
+            </span>
+          </button>
+          <button class="level-card" data-level="2">
+            <span class="lv-no">03</span>
+            <span class="lv-main">
+              <span class="lv-name">环保大师</span>
+              <span class="lv-desc">高速高密度 · 手感考验</span>
+            </span>
+            <span class="lv-right">
+              <span class="lv-dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span>
+              <span class="lv-best" data-best="2">最高分 --</span>
+            </span>
+          </button>
+          <button class="level-card" data-level="3">
+            <span class="lv-no">04</span>
+            <span class="lv-main">
+              <span class="lv-name">易错特训</span>
+              <span class="lv-desc">高频误区 · 专治“我以为”</span>
+            </span>
+            <span class="lv-right"><span class="lv-best" data-best="3">最高分 --</span></span>
+          </button>
+          <button class="level-card" data-level="4">
+            <span class="lv-no">05</span>
+            <span class="lv-main">
+              <span class="lv-name">节日限定</span>
+              <span class="lv-desc">半拍网格 · 节庆场景</span>
+            </span>
+            <span class="lv-right"><span class="lv-best" data-best="4">最高分 --</span></span>
+          </button>
+          <button class="level-card" data-level="5">
+            <span class="lv-no">06</span>
+            <span class="lv-main">
+              <span class="lv-name">回收处理厂</span>
+              <span class="lv-desc">最终章节 · 全类型混合</span>
+            </span>
+            <span class="lv-right"><span class="lv-best" data-best="5">最高分 --</span></span>
+          </button>
+        </div>
+      </main>
+
+      <aside class="levels-side" aria-label="章节进度与游玩提示">
+        <section class="side-card">
+          <div class="section-heading">
+            <div>
+              <h3>章节地图</h3>
+              <p>已完成章节会标记评级，点击可直接进入</p>
+            </div>
+          </div>
+          <div id="chapter-map" class="chapter-map"></div>
+        </section>
+
+        <section class="help side-card">
+          <h3>游玩提示</h3>
+          <p>垃圾落到判定线那一刻按对应的桶：越准分越高；按错桶会扣一条命，答案收进结算页“答错回顾”。</p>
+        </section>
+      </aside>
     </div>
   </div>
 
@@ -454,25 +490,25 @@
       window.addEventListener('unhandledrejection', function (e) {
         show('Promise: ' + (e.reason && e.reason.message ? e.reason.message : e.reason));
       });
-      window.__buildTag = 'v3-20261130i';
+      window.__buildTag = 'v3-20261130j';
       console.log('[build] ' + window.__buildTag);
     })();
   </script>
 
   <!-- 数据（丙）：用 JS 而非 JSON，保证双击 index.html（file://）也能加载 -->
   <!-- ?v= 版本号用于强制刷新浏览器缓存，每次改动 JS 后把 v 加一 -->
-  <script src="data/trash.js?v=35"></script>
-  <script src="data/levels.js?v=35"></script>
+  <script src="data/trash.js?v=36"></script>
+  <script src="data/levels.js?v=36"></script>
 
   <!-- 模块（加载顺序不可调整：storage → audio → chart → judge → fx → render → input → ui → main） -->
-  <script src="js/storage.js?v=35"></script>
-  <script src="js/audio.js?v=35"></script>
-  <script src="js/chart.js?v=35"></script>
-  <script src="js/judge.js?v=35"></script>
-  <script src="js/effects.js?v=35"></script>
-  <script src="js/render.js?v=35"></script>
-  <script src="js/input.js?v=35"></script>
-  <script src="js/ui.js?v=35"></script>
-  <script src="js/main.js?v=35"></script>
+  <script src="js/storage.js?v=36"></script>
+  <script src="js/audio.js?v=36"></script>
+  <script src="js/chart.js?v=36"></script>
+  <script src="js/judge.js?v=36"></script>
+  <script src="js/effects.js?v=36"></script>
+  <script src="js/render.js?v=36"></script>
+  <script src="js/input.js?v=36"></script>
+  <script src="js/ui.js?v=36"></script>
+  <script src="js/main.js?v=36"></script>
 </body>
 </html>

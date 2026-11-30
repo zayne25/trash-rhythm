@@ -916,3 +916,9 @@
 - 提示词：“加经验等级、成就外观、月度学习报告；演示模式无限生命和提示，但不能污染档案和排行榜。”
 - AI 输出的问题：AI 初版演示模式仍调用 `Game.storage.set()` 写最高分，且 `checkAchievements()` 被整体跳过导致 `class-guide` 永不解锁；月度报告直接遍历 top20，跨月数据会被误算；外观选项没有按成就禁用。
 - 我的修改：`showResult()` 演示分支跳过 `set/recordRun/addLeaderboard/checkAchievements`，单独解锁 `class-guide`；`storage.addLeaderboard()` 写 `ts`，`monthlyReport()` 按本机年月过滤；`unlockedCosmetics()` 根据 S 评级/30 连击控制选项。浏览器验证演示后 leaderboard 数量不变、月度报告筛出 5 局、外观选项按成就解锁。
+
+### 11月30日 · 关卡页两栏布局重排
+- 提示词：“重新设计并优化现有界面的布局，明确页面整体结构与各功能区域划分，调整元素位置、间距与对齐，合理组织信息层级；桌面端与移动端都要有一致的视觉体验与可用性，优化导航路径，减少操作成本。”
+- AI 输出的问题：截图里章节地图横铺占高、关卡卡片单列过窄且两侧留白明显，模式入口被挤到关卡列表下方，首屏看不到；初版仅把卡片居中，主次关系与桌面空间利用率没有改善。
+- 我的修改：`index.html` 用 `quick-panel` 把 10 个模式入口提到页面顶部，再用 `levels-layout` 分成左侧主线关卡、右侧章节地图与游玩提示；`css/base.css` 为桌面设 `minmax(0,1fr) 320px` 两栏、关卡两列网格、模式按钮等宽网格，≤980px 收成单栏，≤640px 关卡单列并用“更多模式”折叠按钮；补 `.section-heading`、`.page-subtitle`、`.section-tag` 与 `:focus-visible` 样式。所有原 ID/class 与事件委托保持不变。
+- 验证：浏览器实测桌面 `innerWidth=1280` 时布局列 `794px 320px`、关卡两列 `391px 391px`、模式按钮 `grid`；移动端 `innerWidth=487` 时单栏、模式默认 `none`、点击展开后为两列网格；控制台无报错，`?v=36`/buildTag `v3-20261130j`。
