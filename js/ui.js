@@ -67,6 +67,18 @@ Game.ui = {
       Game.storage.saveSettings({ volume: vol });
       this.applySettings();
     });
+    document.getElementById('set-theme').addEventListener('change', (e) => {
+      Game.storage.saveSettings({ theme: e.target.value });
+      this.applySettings();
+    });
+    document.getElementById('set-large-text').addEventListener('change', (e) => {
+      Game.storage.saveSettings({ largeText: e.target.checked });
+      this.applySettings();
+    });
+    document.getElementById('set-reduce-motion').addEventListener('change', (e) => {
+      Game.storage.saveSettings({ reduceMotion: e.target.checked });
+      this.applySettings();
+    });
 
     // ---- 重置数据二次确认：第一击只展开确认条，确认才真正清空 ----
     document.getElementById('btn-reset').addEventListener('click', () => {
@@ -87,10 +99,20 @@ Game.ui = {
       tab.addEventListener('click', () => this.renderWiki(tab.dataset.tab));
     });
     document.getElementById('wiki-grid').addEventListener('click', (e) => {
+      if (e.target.closest('.clear-wrong')) {
+        Game.storage.clearWrongBook();
+        this.renderWiki('wrong');
+        return;
+      }
       const btn = e.target.closest('.fav-btn');
       if (!btn) return;
       Game.storage.toggleFav(btn.dataset.fav);
       this.renderWiki(this._wikiTab || 'all');
+    });
+
+    // 学习报告复制按钮：结算卡片由 JS 渲染，用事件委托绑定一次即可
+    document.getElementById('screen-result').addEventListener('click', (e) => {
+      if (e.target.closest('#btn-copy-report')) this.copyLearningReport();
     });
 
     this.refreshBest();
@@ -248,17 +270,24 @@ Game.ui = {
     }
   },
 
-  // 分类错误弹窗（wrongBin 时由 main.onJudge 调用）：
-  //   "<名字> 属于 <分类名(cat-N 着色)>" + "<tip>"，2.4 秒后自动隐藏（注意 clearTimeout 防叠加）
+  // 兼容旧契约的 popup：改为调用非阻断知识横幅，不再使用遮挡画布的居中弹窗
   popup(note, result) {
-    const el = document.getElementById('popup');
-    const t = note.trash;
+    this.showKnowledgeTip(note, result);
+  },
+
+  // 非阻断知识横幅（丙 2026-11-30）：答错/漏接后 1.8 秒轻提示，pointer-events:none 不挡下落物
+  showKnowledgeTip(note, result) {
+    const el = document.getElementById('knowledge-ribbon');
+    if (!el || !note || !note.trash) return;
+    const trash = note.trash;
+    const label = result === 'miss' ? '漏接' : '选错';
     el.innerHTML =
-      '<b>' + t.name + '</b> 属于 <span class="cat-' + note.bin + '">' +
-      this.CAT_NAMES[note.bin] + '</span><br>' + t.tip;
+      '<b>' + label + '</b> · ' + trash.name + ' → ' +
+      '<span class="cat-' + note.bin + '">' + this.CAT_NAMES[note.bin] + '</span>' +
+      '<span class="kr-reason">' + (trash.reason || trash.tip) + '</span>';
     el.classList.remove('hidden');
-    clearTimeout(this._popupTimer);
-    this._popupTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    clearTimeout(this._knowledgeTimer);
+    this._knowledgeTimer = setTimeout(() => el.classList.add('hidden'), 1800);
   },
 
   showPause(show) {
@@ -398,7 +427,93 @@ Game.ui = {
       + (missed.length ? '<h4 class="m-sub m-sub-miss">⏱ 漏接 · 没来得及处理</h4>' + missed.map(card).join('') : '')
       : '';
 
+    // 学习档案（丙 2026-11-30）：评级取历史最好、连击取最大、错题按 id 累计
+    Game.storage.recordRun(st.levelIdx, {
+      grade: grade,
+      maxCombo: st.maxCombo || 0,
+      perfect: c.perfect || 0,
+      mistakes: st.mistakes || [],
+    });
+    this.renderLearningReport(st, grade, acc);
     this.showScreen('result');
+  },
+
+  // 结算学习报告：四类正确率 + 高频错题 Top5 + 一键复制文本，面向课堂作业/复盘
+  renderLearningReport(st, grade, acc) {
+    const el = document.getElementById('learning-report');
+    if (!el) return;
+    const results = ['perfect', 'good', 'bad'];
+    const rows = [0, 1, 2, 3].map((bin) => {
+      const list = (st.notes || []).filter((n) => n.bin === bin && n.result);
+      const ok = list.filter((n) => results.indexOf(n.result) !== -1).length;
+      const rate = list.length ? ok / list.length : 0;
+      return { bin: bin, total: list.length, ok: ok, rate: rate };
+    });
+    const tally = {};
+    (st.mistakes || []).forEach((m) => {
+      const k = m.id || m.name;
+      if (!k) return;
+      const item = tally[k] || { name: m.name, bin: m.bin, tip: m.tip, count: 0 };
+      item.count += 1;
+      tally[k] = item;
+    });
+    const top = Object.keys(tally).map((k) => tally[k])
+      .sort((a, b) => b.count - a.count).slice(0, 5);
+    const profile = Game.storage.profile();
+    const badges = [];
+    if (profile.totalRuns >= 1) badges.push('环保萌新');
+    if (grade === 'S' && (st.mistakes || []).length === 0) badges.push('零失误大师');
+    if ((st.maxCombo || 0) >= 30 || profile.maxCombo >= 30) badges.push('连击达人');
+    if (Object.keys(profile.wrongBook || {}).length > 0) badges.push('纠错练习生');
+
+    const bar = (r) =>
+      '<div class="report-row"><span class="report-cat cat-' + r.bin + '">' +
+      this.CAT_NAMES[r.bin] + '</span>' +
+      '<span class="report-track"><i style="width:' + (r.rate * 100).toFixed(0) + '%"></i></span>' +
+      '<b>' + (r.total ? Math.round(r.rate * 100) + '%' : '--') + '</b></div>';
+    const wrong = top.length
+      ? top.map((m) => '<li><b>' + m.name + '</b> ×' + m.count +
+          ' · 应投 ' + this.CAT_NAMES[m.bin] + '</li>').join('')
+      : '<li>本局没有错题，保持得很好！</li>';
+
+    this._reportText =
+      '垃圾分类大作战 · 学习报告\n' +
+      '评级：' + grade + ' · 准确率：' + Math.round(acc * 100) + '%\n' +
+      '最大连击：' + (st.maxCombo || 0) + '\n' +
+      '四类正确率：' + rows.map((r) => this.CAT_NAMES[r.bin] + ' ' +
+        (r.total ? Math.round(r.rate * 100) + '%' : '--')).join(' / ') + '\n' +
+      '高频错题：' + (top.length ? top.map((m) => m.name + '×' + m.count).join('、') : '无');
+
+    el.innerHTML =
+      '<h3>学习报告</h3>' +
+      '<div class="report-badges">' + badges.map((b) => '<span>' + b + '</span>').join('') + '</div>' +
+      '<div class="report-grid">' + rows.map(bar).join('') + '</div>' +
+      '<h4>高频错题 Top 5</h4><ul class="report-wrong">' + wrong + '</ul>' +
+      '<button id="btn-copy-report" class="btn-plain report-copy">复制学习报告</button>';
+    el.classList.remove('hidden');
+  },
+
+  // 复制学习报告：优先用 Clipboard API，file:// 或旧浏览器回退到隐藏 textarea
+  copyLearningReport() {
+    const text = this._reportText || '';
+    if (!text) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(() => this._fallbackCopy(text));
+    } else {
+      this._fallbackCopy(text);
+    }
+  },
+
+  // 复制回退方案：不引入任何第三方库
+  _fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) { /* 浏览器禁用剪贴板时静默 */ }
+    document.body.removeChild(ta);
   },
 
   // ---- 设置弹窗开关 ----
@@ -422,6 +537,9 @@ Game.ui = {
     const pct = Math.round(cfg.volume * 100);
     document.getElementById('set-volume').value = pct;
     document.getElementById('set-volume-val').textContent = pct + '%';
+    document.getElementById('set-theme').value = cfg.theme;
+    document.getElementById('set-large-text').checked = cfg.largeText;
+    document.getElementById('set-reduce-motion').checked = cfg.reduceMotion;
   },
 
   // 应用设置到运行时：
@@ -430,46 +548,67 @@ Game.ui = {
   //   此处前向兼容：接口一到位立即生效，缺位时静默跳过不报错（值已持久化不丢）。
   applySettings() {
     const cfg = Game.storage.settings();
+    // 浅色主题变体 / 大字体 / 低动效只改 UI，不影响判定与音频时钟
+    document.body.dataset.theme = cfg.theme;
+    document.body.classList.toggle('large-text', !!cfg.largeText);
+    document.body.classList.toggle('reduce-motion', !!cfg.reduceMotion);
+    // BGM 接口由甲实现；接口到位前静默跳过，设置值仍持久化不丢
     if (typeof Game.audio.setVolume === 'function') {
       Game.audio.setVolume(cfg.bgm ? cfg.volume : 0);
     }
   },
 
-  // ---- 知识库渲染：tab = 'all'（全部垃圾）| 'fav'（我的收藏）----
-  // 卡片复用结算页错题卡结构（圆角/徽标/图标/tip），中性描边 + 分类色左色条
+  // ---- 知识库渲染：tab = 'all'（全部垃圾）| 'fav'（我的收藏）| 'wrong'（我的错题）----
+  // 卡片复用结算页错题卡结构；扩展字段 reason/handling/isTricky 由 data/trash.js 提供
   renderWiki(tab) {
     this._wikiTab = tab;
     document.querySelectorAll('.wiki-tab').forEach((el) => {
       el.classList.toggle('active', el.dataset.tab === tab);
     });
     const favs = Game.storage.favs();
-    const list = tab === 'fav'
-      ? Game.TRASH.filter((t) => favs.indexOf(t.id) !== -1)
-      : Game.TRASH;
+    let list = Game.TRASH;
+    let countText = '共 ' + Game.TRASH.length + ' 条 · 四类各 11 条 · 点 ♥ 收藏到"我的收藏"';
+    let emptyText = '暂无数据';
 
-    document.getElementById('wiki-count').textContent =
-      tab === 'fav'
-        ? '已收藏 ' + list.length + ' 条 · 在卡片右上角点 ♥ 收藏'
-        : '共 ' + list.length + ' 条 · 四类各 11 条 · 点 ♥ 收藏到"我的收藏"';
+    if (tab === 'fav') {
+      list = Game.TRASH.filter((t) => favs.indexOf(t.id) !== -1);
+      countText = '已收藏 ' + list.length + ' 条 · 在卡片右上角点 ♥ 收藏';
+      emptyText = '还没有收藏，去"全部垃圾"里点亮 ♥ 吧！';
+    } else if (tab === 'wrong') {
+      list = Game.storage.wrongBookList().map((w) => {
+        const base = Game.TRASH.filter((t) => t.id === w.id || t.name === w.name)[0];
+        return Object.assign({}, base || {
+          id: w.id, name: w.name, bin: w.bin, icon: w.icon,
+          tip: w.tip, reason: w.tip, handling: '', isTricky: true,
+        }, { wrongCount: w.count || 0 });
+      });
+      countText = '累计错题 ' + list.length + ' 种 · 按错误次数排序';
+      emptyText = '还没有错题记录，去玩一局吧！';
+    }
 
+    document.getElementById('wiki-count').textContent = countText;
     const grid = document.getElementById('wiki-grid');
     if (!list.length) {
-      grid.innerHTML =
-        '<p class="wiki-empty">' +
-        (tab === 'fav' ? '还没有收藏，去"全部垃圾"里点亮 ♥ 吧！' : '暂无数据') +
-        '</p>';
+      grid.innerHTML = '<p class="wiki-empty">' + emptyText + '</p>';
       return;
     }
-    grid.innerHTML = list.map((t) => {
+    const clearBtn = tab === 'wrong'
+      ? '<button class="btn-plain clear-wrong">全部掌握，清空错题</button>'
+      : '';
+    grid.innerHTML = clearBtn + list.map((t) => {
       const faved = favs.indexOf(t.id) !== -1;
       return '<div class="mistake-card wiki-card wk-' + t.bin + '">'
         + '<span class="m-badge bb-' + t.bin + '">' + this.CAT_NAMES[t.bin] + '</span>'
+        + (t.isTricky ? '<span class="m-badge tricky-badge">易错</span>' : '')
+        + (t.wrongCount ? '<span class="wrong-count">错 ' + t.wrongCount + ' 次</span>' : '')
         + '<span class="m-name">'
         + (t.icon ? '<img class="m-icon" src="' + t.icon + '" alt="">' : '')
         + t.name + '</span>'
         + '<button class="fav-btn' + (faved ? ' on' : '') + '" data-fav="' + t.id
         + '" aria-label="收藏">' + (faved ? '♥' : '♡') + '</button>'
         + '<div class="m-tip">' + t.tip + '</div>'
+        + '<div class="m-detail">原因：' + (t.reason || t.tip)
+        + '<br>处理：' + (t.handling || '按分类投入对应垃圾桶即可。') + '</div>'
         + '</div>';
     }).join('');
   },

@@ -29,6 +29,21 @@
   --bin-1: #ef4444; /* 有害垃圾 */
   --bin-2: #22c55e; /* 厨余垃圾 */
   --bin-3: #9ca3af; /* 其他垃圾 */
+
+  /* 学习报告/知识横幅字号（大字体模式统一缩放） */
+  --font-scale: 1;
+  --report-fs: 13px;
+  --report-fs-sm: 12px;
+  --no-duration: 0.01ms;
+
+  /* 浅色主题变体：只在本文件定义色值，UI 通过 data-theme 切换 */
+  --bg-1-mint: #f2fbf9;
+  --bg-2-mint: #d5f2ea;
+  --accent-soft-mint: #a7f3d0;
+  --bg-1-ocean: #f0f7ff;
+  --bg-2-ocean: #cfe4ff;
+  --accent-soft-ocean: #bfdbfe;
+  --shadow-card: rgba(37, 99, 235, 0.10);
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -45,6 +60,25 @@ body {
 }
 
 .hidden { display: none !important; }
+
+/* 浅色主题变体（丙 2026-11-30）：仅替换变量，不引入深色底 */
+body[data-theme="mint"] {
+  --bg-1: var(--bg-1-mint);
+  --bg-2: var(--bg-2-mint);
+  --accent-soft: var(--accent-soft-mint);
+}
+body[data-theme="ocean"] {
+  --bg-1: var(--bg-1-ocean);
+  --bg-2: var(--bg-2-ocean);
+  --accent-soft: var(--accent-soft-ocean);
+}
+body.large-text { --font-scale: 1.15; }
+body.reduce-motion *,
+body.reduce-motion *::before,
+body.reduce-motion *::after {
+  animation-duration: var(--no-duration) !important;
+  transition-duration: var(--no-duration) !important;
+}
 
 .screen { padding: 24px; width: 100%; max-width: 960px; position: relative; }
 
@@ -329,6 +363,28 @@ kbd {
   backdrop-filter: blur(8px);
   pointer-events: none;
 }
+
+/* 非阻断知识横幅（丙 2026-11-30）：答错/漏接后在 HUD 下方轻提示，不遮挡下落物 */
+.knowledge-ribbon {
+  position: absolute; left: 50%; top: 52px;
+  transform: translateX(-50%);
+  max-width: 84%;
+  background: var(--panel);
+  border: 1.5px solid var(--accent-soft);
+  border-radius: 12px;
+  padding: 8px 14px;
+  font-size: calc(var(--report-fs-sm) * var(--font-scale));
+  line-height: 1.6; color: var(--text);
+  text-align: center;
+  box-shadow: 0 6px 18px var(--shadow-card);
+  pointer-events: none;
+  z-index: 6;
+}
+.knowledge-ribbon .kr-reason {
+  display: block;
+  color: var(--muted);
+  margin-top: 2px;
+}
 .cat-0 { color: var(--bin-0); font-weight: bold; }
 .cat-1 { color: var(--bin-1); font-weight: bold; }
 .cat-2 { color: #15803d; font-weight: bold; }
@@ -419,6 +475,44 @@ kbd {
 .mistake-card .m-icon { width: 28px; height: 28px; object-fit: contain; background: var(--panel); border-radius: 8px; flex: 0 0 auto; padding: 2px; }
 .mistake-card .m-cat { font-weight: 700; }
 .mistake-card .m-tip { flex-basis: 100%; color: var(--muted); font-size: 12px; margin-top: 2px; }
+
+/* 结算学习报告（丙 2026-11-30）：四类正确率 + 错题 Top5 + 一键复制 */
+.learning-report {
+  margin-top: 16px; padding-top: 12px;
+  border-top: 1px solid var(--line);
+  text-align: left; width: 100%;
+}
+.learning-report h3 {
+  margin: 0 0 6px; text-align: center;
+  font-size: calc(var(--report-fs) * var(--font-scale)); color: var(--muted);
+}
+.learning-report h4 {
+  margin: 10px 0 4px;
+  font-size: calc(var(--report-fs-sm) * var(--font-scale)); color: var(--muted);
+}
+.report-badges { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.report-badges span {
+  padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--panel-2); color: var(--accent);
+  font-size: calc(var(--report-fs-sm) * var(--font-scale)); font-weight: 700;
+}
+.report-grid { display: grid; gap: 6px; margin-top: 8px; }
+.report-row {
+  display: flex; align-items: center; gap: 8px;
+  font-size: calc(var(--report-fs-sm) * var(--font-scale));
+}
+.report-cat { flex: 0 0 64px; font-weight: 700; }
+.report-track {
+  flex: 1 1 auto; height: 8px;
+  background: var(--panel-2); border-radius: 999px; overflow: hidden;
+}
+.report-track i { display: block; height: 100%; background: var(--accent-2); border-radius: 999px; }
+.report-row b { flex: 0 0 36px; text-align: right; }
+.report-wrong {
+  margin: 0 0 10px; padding-left: 20px;
+  color: var(--muted); font-size: calc(var(--report-fs-sm) * var(--font-scale));
+}
+.report-copy { display: block; margin: 0 auto; }
 
 /* 遮罩面板（暂停 / 结算） */
 .overlay {
@@ -753,6 +847,20 @@ kbd {
 .fav-btn:hover { transform: scale(1.2); }
 .fav-btn.on { color: var(--gold); }
 
+/* 知识库扩展标记：易错徽标 / 错题次数 / 原因与处理 */
+.tricky-badge { background: var(--gold); color: var(--panel); }
+.wrong-count {
+  font-size: calc(var(--report-fs-sm) * var(--font-scale));
+  color: var(--danger); font-weight: 700;
+}
+.m-detail {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: calc(var(--report-fs-sm) * var(--font-scale));
+  line-height: 1.6;
+}
+.clear-wrong { display: block; margin: 0 auto 8px; }
+
 /* ========== 通用弹窗（设置）：半透明黑色遮罩 + 居中面板 ========== */
 .modal-mask {
   position: fixed;
@@ -794,6 +902,13 @@ kbd {
 }
 .modal-close:hover { color: var(--danger); }
 .modal-body { text-align: left; font-size: 14px; color: var(--text); }
+.set-row select {
+  font-family: inherit;
+  font-size: calc(var(--report-fs) * var(--font-scale));
+  padding: 4px 8px;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel-2); color: var(--text);
+}
 
 /* ---- 游戏说明弹层：改为半透明黑色遮罩 + 面板居中（沿用原内容）---- */
 #help-overlay {
@@ -979,6 +1094,7 @@ kbd {
   .ready-go { inset: 0; font-size: clamp(28px, 10vw, 56px); letter-spacing: 2px; }
   .input-hint { top: 8px; font-size: 11px; padding: 5px 10px; max-width: 92%; }
   .popup { font-size: 12px; padding: 8px 12px; max-width: 84%; bottom: 20%; }
+  .knowledge-ribbon { top: 62px; max-width: 92%; }
   .rotate-tip { display: none !important; }  /* 竖屏已优化，不再提示横屏 */
 }
 

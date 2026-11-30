@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>垃圾分类大作战</title>
-<link rel="stylesheet" href="css/base.css?v=31">
+<link rel="stylesheet" href="css/base.css?v=32">
 </head>
 <body>
 
@@ -108,6 +108,7 @@
     <div class="wiki-tabs">
       <button class="wiki-tab active" data-tab="all">全部垃圾</button>
       <button class="wiki-tab" data-tab="fav">我的收藏</button>
+      <button class="wiki-tab" data-tab="wrong">我的错题</button>
     </div>
     <p id="wiki-count" class="wiki-count"></p>
     <div id="wiki-grid" class="wiki-grid"></div>
@@ -184,10 +185,26 @@
           <input type="range" id="set-volume" min="0" max="100" step="5" value="85">
           <b id="set-volume-val">85%</b>
         </div>
+        <div class="set-row">
+          <span>浅色主题</span>
+          <select id="set-theme">
+            <option value="sky">晴空蓝</option>
+            <option value="mint">薄荷青</option>
+            <option value="ocean">海洋蓝</option>
+          </select>
+        </div>
+        <div class="set-row">
+          <span>大字体模式</span>
+          <label class="switch"><input type="checkbox" id="set-large-text"><i></i></label>
+        </div>
+        <div class="set-row">
+          <span>减少动画</span>
+          <label class="switch"><input type="checkbox" id="set-reduce-motion"><i></i></label>
+        </div>
         <div id="reset-zone">
           <button id="btn-reset" class="btn-danger">重置数据</button>
           <div id="reset-confirm" class="reset-confirm hidden">
-            <span>⚠ 确定清空最高分与收藏？此操作不可恢复！</span>
+            <span>⚠ 确定清空最高分、学习档案与收藏？此操作不可恢复！</span>
             <button id="btn-reset-yes" class="btn-danger">确认重置</button>
             <button id="btn-reset-no" class="btn-plain">取消</button>
           </div>
@@ -212,6 +229,7 @@
       <p id="input-hint" class="input-hint hidden">⌨️ 键盘无响应？点击一下画面任意位置激活键盘</p>
       <div id="ready-go" class="ready-go hidden"></div>
       <div id="popup" class="popup hidden"></div>
+      <div id="knowledge-ribbon" class="knowledge-ribbon hidden" aria-live="polite"></div>
       <div id="pause-overlay" class="overlay hidden">
         <div class="panel">
           <h2>已暂停</h2>
@@ -276,6 +294,7 @@
       </div>
       <p id="result-record" class="record hidden">🎉 新纪录！</p>
       <div id="result-mistakes" class="mistakes hidden"></div>
+      <div id="learning-report" class="learning-report hidden"></div>
       <div class="result-btns">
         <button id="btn-retry">再来一局</button>
         <button id="btn-back" class="btn-ghost">返回菜单</button>
@@ -303,25 +322,25 @@
       window.addEventListener('unhandledrejection', function (e) {
         show('Promise: ' + (e.reason && e.reason.message ? e.reason.message : e.reason));
       });
-      window.__buildTag = 'v3-20261124e';
+      window.__buildTag = 'v3-20261130f';
       console.log('[build] ' + window.__buildTag);
     })();
   </script>
 
   <!-- 数据（丙）：用 JS 而非 JSON，保证双击 index.html（file://）也能加载 -->
   <!-- ?v= 版本号用于强制刷新浏览器缓存，每次改动 JS 后把 v 加一 -->
-  <script src="data/trash.js?v=31"></script>
-  <script src="data/levels.js?v=31"></script>
+  <script src="data/trash.js?v=32"></script>
+  <script src="data/levels.js?v=32"></script>
 
   <!-- 模块（加载顺序不可调整：storage → audio → chart → judge → fx → render → input → ui → main） -->
-  <script src="js/storage.js?v=31"></script>
-  <script src="js/audio.js?v=31"></script>
-  <script src="js/chart.js?v=31"></script>
-  <script src="js/judge.js?v=31"></script>
-  <script src="js/effects.js?v=31"></script>
-  <script src="js/render.js?v=31"></script>
-  <script src="js/input.js?v=31"></script>
-  <script src="js/ui.js?v=31"></script>
-  <script src="js/main.js?v=31"></script>
+  <script src="js/storage.js?v=32"></script>
+  <script src="js/audio.js?v=32"></script>
+  <script src="js/chart.js?v=32"></script>
+  <script src="js/judge.js?v=32"></script>
+  <script src="js/effects.js?v=32"></script>
+  <script src="js/render.js?v=32"></script>
+  <script src="js/input.js?v=32"></script>
+  <script src="js/ui.js?v=32"></script>
+  <script src="js/main.js?v=32"></script>
 </body>
 </html>
