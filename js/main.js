@@ -139,8 +139,11 @@ window.Game = window.Game || { state: null };
     // 题目统一收进 st.mistakes，由结算页分区集中展示（选错 / 漏接 分开归类，用户要求区分）。
     // 漏接同样值得回顾：玩家没来得及处理，正确分类知识点照样要补。
     if (ev.result === 'wrongBin' || ev.result === 'miss') {
+      // 非阻断知识横幅（丙 2026-11-30）：只在 HUD 下方轻提示，不遮挡下落物
+      Game.ui.showKnowledgeTip(ev.note, ev.result);
       st.mistakes.push({
         kind: ev.result,               // 'wrongBin' = 选错（按了但分类错）/'miss' = 漏接（没按）
+        id: ev.note.trash.id,          // 错题本按 id 聚合，跨局累计
         icon: ev.note.trash.icon || '',
         name: ev.note.trash.name,
         bin: ev.note.bin,              // 该垃圾应投入的分类
