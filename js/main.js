@@ -219,7 +219,7 @@ window.Game = window.Game || { state: null };
       speedScale: speedScale,
       inputOffsetMs: cfg.offsetMs || 0,
       duel: opts.duel || null,
-      learner: opts.learner || 0,
+      learner: opts.player || opts.learner || 0, // 双人对战入口传 player:1/2，旧 opts.learner 仍兼容
       learned: [],
       score: 0,
       combo: 0,
