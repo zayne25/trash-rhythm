@@ -1,5 +1,7 @@
 // js/chart.js —— 谱面生成【甲】
 // 职责：按关卡配置在节拍网格上生成音符（相对时间），开局时绑定绝对时间。
+// 2026-11-30 扩展：种子随机（每日挑战/挑战码）、节奏模板抖动、无尽/错题特训池，
+// 旧调用 generate(level, pool) 的行为保持兼容。
 window.Game = window.Game || {};
 
 Game.chart = (function () {
@@ -24,67 +26,124 @@ Game.chart = (function () {
     return list;
   }
 
-  function shuffle(list) {
+  // 字符串种子 → 可复现随机数（mulberry32），同一挑战码得到同一谱面
+  function makeRng(seed) {
+    let h = 2166136261;
+    const str = String(seed == null ? '' : seed);
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return function () {
+      h += 0x6D2B79F5;
+      let t = h;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // 洗牌袋：传入 rng 时按种子复现，否则沿用 Math.random（桌面旧行为）
+  function shuffle(list, rng) {
+    const rand = rng || Math.random;
     for (let i = list.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = Math.floor(rand() * (i + 1));
       const t = list[i]; list[i] = list[j]; list[j] = t;
     }
     return list;
+  }
+
+  // 在等间隔基准上做 ±1 网格抖动：每局节奏不同，但不会挤成不可读的连打
+  function jitterSlots(slots, count, rng, minGap) {
+    const n = Math.min(count, slots.length);
+    const used = new Set();
+    const picked = [];
+    for (let k = 0; k < n; k++) {
+      const base = n === 1 ? 0 : Math.round((k * (slots.length - 1)) / (n - 1));
+      const jitter = Math.floor(rng() * 3) - 1;
+      let idx = Math.max(0, Math.min(slots.length - 1, base + jitter));
+      while (used.has(idx) && idx < slots.length - 1) idx++;
+      if (used.has(idx)) continue;
+      used.add(idx);
+      picked.push(slots[idx]);
+    }
+    picked.sort((a, b) => a - b);
+    return picked.filter((v, i) => i === 0 || v - picked[i - 1] >= (minGap || 0));
   }
 
   return {
     // 生成谱面。notes 必须按 offset 升序（judge.js 依赖此顺序做剪枝）。
     // level 字段见 data/levels.js：bpm / duration / step(相邻音符节拍间隔) /
     //   density(生成概率) / minGap(最小间隔秒) / count(可选，固定音符数量，优先于 density)
-    generate(level, pool) {
-      const notes = [];
-      const spb = 60 / level.bpm;          // 一拍秒数
-      const stepSec = level.step * spb;    // 网格点间隔（秒）
+    generate(level, pool, opts) {
+      opts = opts || {};
+      const seeded = opts.seed !== undefined && opts.seed !== null && opts.seed !== '';
+      const rng = seeded ? makeRng(opts.seed) : Math.random;
+      const lvl = Object.assign({}, level);
+      if (typeof opts.speedScale === 'number' && opts.speedScale > 0) {
+        lvl.speed = Math.max(80, lvl.speed * opts.speedScale);
+      }
 
-      // ★组长调整 2026-11-19：前奏动态计算（原为固定 2 拍的 LEAD_IN_BEATS）。
-      // 瓦片从顶端到判定线需 550/speed 秒（全程可见时间），速度越慢越长——
-      // 固定 2 拍前奏时，慢速下第一颗垃圾在 READY 期间就已出现在半屏。
-      // 现在令第一颗垃圾恰好在 GO! 消失(2.4s)后从顶端进入：
-      //   hitTime0 = GO_END + 550/speed，再向上对齐到拍网格（保证不早于 GO 结束）。
-      const visibleAt = 550 / level.speed;
+      const notes = [];
+      const spb = 60 / lvl.bpm;          // 一拍秒数
+      const stepSec = (opts.step || lvl.step) * spb;    // 网格点间隔（秒）
+      const duration = opts.duration || lvl.duration;
+
+      // 前奏动态计算：让第一颗垃圾恰好在 GO! 消失后从顶端进入（老关卡行为不变）
+      const visibleAt = 550 / lvl.speed;
       const leadInSec = Math.ceil((GO_END + visibleAt) / spb) * spb;
 
       // 先收集所有可用网格点（offset 用乘法一次算出，避免浮点累加漂移）
       const slots = [];
       for (let i = 0; ; i++) {
         const offset = leadInSec + i * stepSec;
-        if (offset > level.duration) break;
+        if (offset > duration) break;
         slots.push(offset);
       }
 
-      // 选取谱面偏移：
-      //   count 优先——按等间隔精确取 count 个网格点（教学关保证数量可预期，
-      //   不会因为随机密度出现"这局 11 颗、下局 26 颗"）；否则走密度随机 + 最小间隔。
       let picked;
-      if (level.count > 0) {
-        const n = Math.min(level.count, slots.length);
-        const set = new Set();
-        for (let k = 0; k < n; k++) {
-          const idx = n === 1 ? 0 : Math.round((k * (slots.length - 1)) / (n - 1));
-          set.add(idx);
+      const count = opts.count || lvl.count;
+      if (opts.mode === 'endless' || lvl.endless) {
+        // 无尽：密度随时间爬升，直到 count 上限（默认 160 颗，约 3 分钟）
+        picked = [];
+        let lastOffset = -Infinity;
+        for (let i = 0; i < slots.length; i++) {
+          const progress = slots.length > 1 ? i / (slots.length - 1) : 0;
+          const density = 0.35 + progress * 0.5;
+          if (rng() > density) continue;
+          if (slots[i] - lastOffset < (lvl.minGap || 0.3)) continue;
+          picked.push(slots[i]);
+          lastOffset = slots[i];
+          if (picked.length >= (count || 160)) break;
         }
-        picked = Array.from(set).map((idx) => slots[idx]).sort((a, b) => a - b);
+      } else if (count > 0) {
+        const n = Math.min(count, slots.length);
+        if (seeded) {
+          // 种子局：等间隔基准 ±1 网格抖动，每局节奏不同但仍有可读间隔
+          picked = jitterSlots(slots, n, rng, lvl.minGap);
+        } else {
+          const set = new Set();
+          for (let k = 0; k < n; k++) {
+            const idx = n === 1 ? 0 : Math.round((k * (slots.length - 1)) / (n - 1));
+            set.add(idx);
+          }
+          picked = Array.from(set).map((idx) => slots[idx]).sort((a, b) => a - b);
+        }
       } else {
         picked = [];
         let lastOffset = -Infinity;
         for (const offset of slots) {
-          if (Math.random() > level.density) continue;   // 概率密度过滤
-          if (offset - lastOffset < level.minGap) continue; // 最小间隔过滤
+          if (rng() > lvl.density) continue;
+          if (offset - lastOffset < lvl.minGap) continue;
           picked.push(offset);
           lastOffset = offset;
         }
       }
 
-      // 不重复洗牌袋：弹出池中垃圾，弹尽重洗（正常配置下池 ≥ count 不会触发）
-      let bag = shuffle(buildPool(pool, level).slice());
-
+      // 不重复洗牌袋：池 ≥ count 时一局内严格不重复；种子局顺序也可复现
+      let bag = shuffle(buildPool(pool, lvl).slice(), rng);
       for (const offset of picked) {
-        if (!bag.length) bag = shuffle(buildPool(pool, level).slice());
+        if (!bag.length) bag = shuffle(buildPool(pool, lvl).slice(), rng);
         const trash = bag.pop();
         notes.push({
           id: notes.length,
@@ -92,7 +151,8 @@ Game.chart = (function () {
           hitTime: 0,                                    // 由 attach() 绑定
           bin: trash.bin,
           trash: trash,
-          x: X_MIN + Math.random() * X_SPAN,
+          x: X_MIN + rng() * X_SPAN,
+          speed: lvl.speed,                              // 速度倍率/无尽可按音符记录
           judged: false,
           result: null,
         });
@@ -100,6 +160,14 @@ Game.chart = (function () {
 
       // 网格顺序推进，notes 天然按 offset 升序（judge 依赖，勿打乱）
       return notes;
+    },
+
+    // 每日挑战种子：同一天所有玩家拿到同一份谱面（无需服务器）
+    seedForDate(date) {
+      const d = date || new Date();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return 'daily-' + d.getFullYear() + m + day;
     },
 
     // 开局绑定时间（main.js 在 audio.start() 之后调用）

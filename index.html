@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>垃圾分类大作战</title>
-<link rel="stylesheet" href="css/base.css?v=32">
+<link rel="stylesheet" href="css/base.css?v=33">
 </head>
 <body>
 
@@ -92,6 +92,39 @@
           <span class="lv-best" data-best="2">最高分 --</span>
         </span>
       </button>
+      <button class="level-card" data-level="3">
+        <span class="lv-no">04</span>
+        <span class="lv-main">
+          <span class="lv-name">易错特训</span>
+          <span class="lv-desc">高频误区 · 专治“我以为”</span>
+        </span>
+        <span class="lv-right"><span class="lv-best" data-best="3">最高分 --</span></span>
+      </button>
+      <button class="level-card" data-level="4">
+        <span class="lv-no">05</span>
+        <span class="lv-main">
+          <span class="lv-name">节日限定</span>
+          <span class="lv-desc">半拍网格 · 节庆场景</span>
+        </span>
+        <span class="lv-right"><span class="lv-best" data-best="4">最高分 --</span></span>
+      </button>
+      <button class="level-card" data-level="5">
+        <span class="lv-no">06</span>
+        <span class="lv-main">
+          <span class="lv-name">回收处理厂</span>
+          <span class="lv-desc">最终章节 · 全类型混合</span>
+        </span>
+        <span class="lv-right"><span class="lv-best" data-best="5">最高分 --</span></span>
+      </button>
+    </div>
+
+    <div class="mode-panel">
+      <button class="mode-btn" data-mode="endless">♾ 无尽生存</button>
+      <button class="mode-btn" data-mode="daily">📅 每日挑战</button>
+      <button class="mode-btn" data-mode="training">📕 错题特训</button>
+      <button class="mode-btn" data-mode="duel">👥 双人对战</button>
+      <button class="mode-btn" data-mode="custom">🛠 自定义关卡</button>
+      <button class="mode-btn" data-mode="board">🏆 成就与排行</button>
     </div>
 
     <div class="help">
@@ -201,6 +234,23 @@
           <span>减少动画</span>
           <label class="switch"><input type="checkbox" id="set-reduce-motion"><i></i></label>
         </div>
+        <div class="set-row">
+          <span>判定偏移（按键偏晚调高）</span>
+          <input type="range" id="set-offset" min="-200" max="200" step="10" value="0">
+          <b id="set-offset-val">0ms</b>
+        </div>
+        <div class="set-row">
+          <span>下落速度</span>
+          <select id="set-speed">
+            <option value="0.8">0.8× 练习</option>
+            <option value="1" selected>1.0× 标准</option>
+            <option value="1.2">1.2× 挑战</option>
+          </select>
+        </div>
+        <div class="set-row">
+          <span>语音播报（读垃圾名）</span>
+          <label class="switch"><input type="checkbox" id="set-voice"><i></i></label>
+        </div>
         <div id="reset-zone">
           <button id="btn-reset" class="btn-danger">重置数据</button>
           <div id="reset-confirm" class="reset-confirm hidden">
@@ -209,6 +259,47 @@
             <button id="btn-reset-no" class="btn-plain">取消</button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 成就与排行榜弹窗 -->
+  <div id="modal-board" class="modal-mask hidden">
+    <div class="modal">
+      <button class="modal-close" data-close="modal-board" aria-label="关闭">×</button>
+      <h2>🏆 成就与排行</h2>
+      <div class="modal-body">
+        <div id="board-achievements" class="board-achievements"></div>
+        <h3>本机排行榜 Top 20</h3>
+        <div id="board-list" class="board-list"></div>
+        <div class="board-tools">
+          <button id="btn-export-board" class="btn-plain">导出成绩</button>
+          <button id="btn-import-board" class="btn-plain">导入成绩</button>
+          <button id="btn-share-poster" class="btn-plain">生成分享海报</button>
+        </div>
+        <textarea id="board-io" class="board-io" placeholder="导入时把成绩 JSON 粘贴到这里"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- 自定义关卡弹窗 -->
+  <div id="modal-custom" class="modal-mask hidden">
+    <div class="modal">
+      <button class="modal-close" data-close="modal-custom" aria-label="关闭">×</button>
+      <h2>🛠 自定义关卡</h2>
+      <div class="modal-body custom-form">
+        <label>关卡名 <input id="custom-name" type="text" value="我的分类课" maxlength="20"></label>
+        <label>BPM <input id="custom-bpm" type="number" min="80" max="180" value="120"></label>
+        <label>下落速度 <input id="custom-speed" type="number" min="100" max="260" value="170"></label>
+        <label>音符数 <input id="custom-count" type="number" min="8" max="80" value="24"></label>
+        <label>时长（秒） <input id="custom-duration" type="number" min="30" max="180" value="60"></label>
+        <label>难度池 <select id="custom-diff">
+          <option value="1">入门（20 种）</option>
+          <option value="2">进阶（36 种）</option>
+          <option value="3" selected>全部（44 种）</option>
+        </select></label>
+        <label class="custom-check"><input id="custom-tricky" type="checkbox"> 只用易错垃圾</label>
+        <button id="btn-custom-start" class="home-btn primary">生成并开始</button>
       </div>
     </div>
   </div>
@@ -295,6 +386,7 @@
       <p id="result-record" class="record hidden">🎉 新纪录！</p>
       <div id="result-mistakes" class="mistakes hidden"></div>
       <div id="learning-report" class="learning-report hidden"></div>
+      <div id="result-share" class="result-share hidden"></div>
       <div class="result-btns">
         <button id="btn-retry">再来一局</button>
         <button id="btn-back" class="btn-ghost">返回菜单</button>
@@ -322,25 +414,25 @@
       window.addEventListener('unhandledrejection', function (e) {
         show('Promise: ' + (e.reason && e.reason.message ? e.reason.message : e.reason));
       });
-      window.__buildTag = 'v3-20261130f';
+      window.__buildTag = 'v3-20261130g';
       console.log('[build] ' + window.__buildTag);
     })();
   </script>
 
   <!-- 数据（丙）：用 JS 而非 JSON，保证双击 index.html（file://）也能加载 -->
   <!-- ?v= 版本号用于强制刷新浏览器缓存，每次改动 JS 后把 v 加一 -->
-  <script src="data/trash.js?v=32"></script>
-  <script src="data/levels.js?v=32"></script>
+  <script src="data/trash.js?v=33"></script>
+  <script src="data/levels.js?v=33"></script>
 
   <!-- 模块（加载顺序不可调整：storage → audio → chart → judge → fx → render → input → ui → main） -->
-  <script src="js/storage.js?v=32"></script>
-  <script src="js/audio.js?v=32"></script>
-  <script src="js/chart.js?v=32"></script>
-  <script src="js/judge.js?v=32"></script>
-  <script src="js/effects.js?v=32"></script>
-  <script src="js/render.js?v=32"></script>
-  <script src="js/input.js?v=32"></script>
-  <script src="js/ui.js?v=32"></script>
-  <script src="js/main.js?v=32"></script>
+  <script src="js/storage.js?v=33"></script>
+  <script src="js/audio.js?v=33"></script>
+  <script src="js/chart.js?v=33"></script>
+  <script src="js/judge.js?v=33"></script>
+  <script src="js/effects.js?v=33"></script>
+  <script src="js/render.js?v=33"></script>
+  <script src="js/input.js?v=33"></script>
+  <script src="js/ui.js?v=33"></script>
+  <script src="js/main.js?v=33"></script>
 </body>
 </html>

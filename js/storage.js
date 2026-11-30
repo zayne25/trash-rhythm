@@ -156,10 +156,96 @@ Game.storage = {
     return idx === -1;
   },
 
+  // ---- 排行榜 / 成就 / 自定义关卡 ----
+  LEADER_KEY: 'trash-rhythm-leaderboard',
+  ACH_KEY: 'trash-rhythm-achievements',
+  CUSTOM_KEY: 'trash-rhythm-custom-levels',
+
+  // 读本地排行榜（按分数降序，取前 20）
+  leaderboard() {
+    try {
+      const raw = localStorage.getItem(this.LEADER_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(arr)) {
+        return arr.sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 20);
+      }
+    } catch (e) { /* 落到空榜 */ }
+    return [];
+  },
+
+  // 写入一条成绩，只保留前 20
+  addLeaderboard(entry) {
+    if (!entry || typeof entry.score !== 'number') return this.leaderboard();
+    const list = this.leaderboard();
+    list.push(Object.assign({ date: new Date().toLocaleDateString('zh-CN') }, entry));
+    list.sort((a, b) => (b.score || 0) - (a.score || 0));
+    const top = list.slice(0, 20);
+    try { localStorage.setItem(this.LEADER_KEY, JSON.stringify(top)); } catch (e) { /* 忽略 */ }
+    return top;
+  },
+
+  // 导入/导出成绩（班级活动可互相交换，无需后端）
+  exportLeaderboard() {
+    return JSON.stringify(this.leaderboard(), null, 2);
+  },
+
+  importLeaderboard(text) {
+    try {
+      const arr = JSON.parse(text);
+      if (!Array.isArray(arr)) return [];
+      const list = this.leaderboard().concat(arr.filter((e) => e && typeof e.score === 'number'));
+      list.sort((a, b) => (b.score || 0) - (a.score || 0));
+      const top = list.slice(0, 20);
+      try { localStorage.setItem(this.LEADER_KEY, JSON.stringify(top)); } catch (e) { /* 忽略 */ }
+      return top;
+    } catch (e) {
+      return this.leaderboard();
+    }
+  },
+
+  // 成就：去重保存 id
+  achievements() {
+    try {
+      const raw = localStorage.getItem(this.ACH_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(arr)) return arr;
+    } catch (e) { /* 落到空数组 */ }
+    return [];
+  },
+
+  unlockAchievement(id) {
+    const list = this.achievements();
+    if (list.indexOf(id) !== -1) return false;
+    list.push(id);
+    try { localStorage.setItem(this.ACH_KEY, JSON.stringify(list)); } catch (e) { /* 忽略 */ }
+    return true;
+  },
+
+  // 自定义关卡
+  customLevels() {
+    try {
+      const raw = localStorage.getItem(this.CUSTOM_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(arr)) return arr;
+    } catch (e) { /* 落到空数组 */ }
+    return [];
+  },
+
+  saveCustomLevel(level) {
+    const list = this.customLevels();
+    list.push(level);
+    try { localStorage.setItem(this.CUSTOM_KEY, JSON.stringify(list.slice(-20))); } catch (e) { /* 忽略 */ }
+    return level;
+  },
+
   // ---- 设置（BGM / 音效 / 音量）：key 'trash-rhythm-settings' ----
   SET_KEY: 'trash-rhythm-settings',
   // 0.85 与 audio.js 的 MASTER_VOLUME 契约一致；主题/大字体/低动效仅影响 UI，不碰判定
-  DEFAULTS: { bgm: true, sfx: true, volume: 0.85, theme: 'sky', largeText: false, reduceMotion: false },
+  DEFAULTS: {
+    bgm: true, sfx: true, volume: 0.85, theme: 'sky',
+    largeText: false, reduceMotion: false,
+    offsetMs: 0, speed: 1, voice: false, // 判定偏移 / 下落速度倍率 / 语音播报
+  },
 
   // 读设置（缺项用默认值补齐，兼容旧数据）
   settings() {
@@ -176,6 +262,11 @@ Game.storage = {
       theme: ['sky', 'mint', 'ocean'].indexOf(saved.theme) !== -1 ? saved.theme : this.DEFAULTS.theme,
       largeText: saved.largeText === true,
       reduceMotion: saved.reduceMotion === true,
+      offsetMs: typeof saved.offsetMs === 'number' && saved.offsetMs >= -200 && saved.offsetMs <= 200
+        ? saved.offsetMs : 0,
+      speed: typeof saved.speed === 'number' && saved.speed >= 0.7 && saved.speed <= 1.5
+        ? saved.speed : 1,
+      voice: saved.voice === true,
     };
   },
 
@@ -191,7 +282,8 @@ Game.storage = {
   // 重置全部本地数据（设置弹窗"确认重置"调用）：最高分 / 档案 / 收藏 / 设置一并清空
   resetAll() {
     this._mem = {};
-    [this.KEY, this.PROFILE_KEY, this.FAV_KEY, this.SET_KEY].forEach((k) => {
+    [this.KEY, this.PROFILE_KEY, this.FAV_KEY, this.SET_KEY,
+      this.LEADER_KEY, this.ACH_KEY, this.CUSTOM_KEY].forEach((k) => {
       try { localStorage.removeItem(k); } catch (e) { /* 忽略 */ }
     });
   },
