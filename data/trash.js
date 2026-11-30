@@ -83,11 +83,30 @@
     t44: { reason: '头发降解慢，不属于可堆肥的厨余范畴。', handling: '投其他垃圾。' },
   };
 
+  // 条件分类卡：只描述"这是什么状态"，不写桶名/颜色，避免提前泄露答案。
+  // 标签在瓦片、知识横幅与知识库中统一使用，详情沿用 reason/handling。
+  const CONDITIONS = {
+    t07: '洗净压扁',
+    t09: '正规回收渠道',
+    t16: '带盖未泄漏',
+    t19: '已过期',
+    t27: '已沥干',
+    t31: '去袋后',
+    t34: '已被污染',
+    t36: '大块硬质',
+    t37: '需包裹',
+    t38: '严重沾油',
+    t40: '结块后',
+    t43: '复合材质',
+    t44: '难降解',
+  };
+
   // 统一补齐扩展字段：冻结字段一个不改，只追加展示用信息
   Game.TRASH.forEach((item) => {
     const extra = TRICKY_KNOWLEDGE[item.id];
     item.reason = extra ? extra.reason : item.tip;
     item.handling = extra ? extra.handling : '按分类投入对应垃圾桶即可。';
     item.isTricky = !!extra;
+    item.condition = CONDITIONS[item.id] || '';
   });
 })();

@@ -12,8 +12,20 @@ window.Game = window.Game || {};
   const SHAKE = { life: 0.3, amp: 8 };                        // 震屏：0.3s 幅度 8px
   const PART = { count: 8, life: 0.5, speed: 260, size: 4 };  // perfect 粒子：8 个放射飞散
   const TAP = { r0: 8, r1: 22, life: 0.25, color: '#9ca3af' };// 空按小圆环（灰）
-  const RECYCLE = { life: 0.9, color: '#3b82f6' };             // 可回收物 Perfect 再生小动画
+  const RECYCLE = { life: 0.9 };                                // 分类处理动画（颜色取 CSS 变量）
+  const CATEGORY_FX = [
+    { label: '再生', colorVar: '--bin-0' },
+    { label: '安全处理', colorVar: '--bin-1' },
+    { label: '堆肥', colorVar: '--bin-2' },
+    { label: '妥善投放', colorVar: '--bin-3' },
+  ];
   const FONT = 'system-ui, "Microsoft YaHei", sans-serif';
+
+  // 视觉专用颜色：只从 base.css 变量读取，不新增硬编码色值
+  function cssColor(name) {
+    const cs = getComputedStyle(document.documentElement);
+    return cs.getPropertyValue(name).trim() || cs.getPropertyValue('--accent').trim() || 'currentColor';
+  }
 
   // 生成一个新效果对象（统一入口，保证都带 t/life/kind）
   function newEffect(kind, life, props) {
@@ -46,7 +58,7 @@ window.Game = window.Game || {};
     COLOR: { perfect: '#facc15', good: '#60a5fa', bad: '#9ca3af', miss: '#f87171', wrongBin: '#f87171' },
 
     // 判定命中：在 (x, y) 生成扩散圆环 + 上浮文字；perfect 追加粒子迸发；miss/wrongBin 触发震屏
-    spawnJudge(x, y, result) {
+    spawnJudge(x, y, result, shielded) {
       const color = this.COLOR[result];
       newEffect('ring', RING.life, { x: x, y: y, color: color });
       newEffect('text', TEXT.life, { x: x, y: y - 30, color: color, label: this.LABEL[result] });
@@ -54,7 +66,13 @@ window.Game = window.Game || {};
         newEffect('part', PART.life, { x: x, y: y, color: color, angles: particleAngles() });
       }
       if (result === 'miss' || result === 'wrongBin') {
-        newEffect('shake', SHAKE.life, {});
+        if (shielded) {
+          newEffect('text', TEXT.life, {
+            x: x, y: y - 54, color: cssColor('--accent'), label: '护盾抵消',
+          });
+        } else {
+          newEffect('shake', SHAKE.life, {});
+        }
       }
     },
 
@@ -68,9 +86,13 @@ window.Game = window.Game || {};
       });
     },
 
-    // 变废为宝：可回收物 Perfect 时画一圈再生箭头并上浮“再生”字样
-    spawnRecycle(x, y) {
-      newEffect('recycle', RECYCLE.life, { x: x, y: y, color: RECYCLE.color });
+    // 变废为宝：四类垃圾 Perfect 时各有处理标签，颜色统一取对应桶的 CSS 变量
+    spawnRecycle(x, y, bin) {
+      const idx = Math.max(0, Math.min(CATEGORY_FX.length - 1, Number(bin) || 0));
+      const cfg = CATEGORY_FX[idx];
+      newEffect('recycle', RECYCLE.life, {
+        x: x, y: y, color: cssColor(cfg.colorVar), label: cfg.label,
+      });
     },
 
     // 累加各效果生命时间并移除过期项（dt 由 main clamp 后传入）
@@ -158,6 +180,6 @@ window.Game = window.Game || {};
     ctx.font = 'bold 13px ' + FONT;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('再生', e.x, cy);
+    ctx.fillText(e.label || '再生', e.x, cy);
   }
 })();

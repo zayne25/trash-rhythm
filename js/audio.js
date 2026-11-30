@@ -331,6 +331,32 @@ Game.audio = (function () {
       osc.stop(t + 0.18);
     },
 
+    // 通关和弦：程序化大三和弦，清脆但不压过 BGM；关闭音效时不播放
+    victory() {
+      if (!ctx || !sfxEnabled) return;
+      const t = ctx.currentTime;
+      [523.25, 659.25, 783.99].forEach((freq, i) => {
+        const at = t + i * 0.06;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, at);
+        gain.gain.setValueAtTime(0.22, at);
+        gain.gain.exponentialRampToValueAtTime(0.001, at + 0.65);
+        osc.connect(gain).connect(sfxGain);
+        osc.start(at);
+        osc.stop(at + 0.7);
+      });
+    },
+
+    // 主动技能音效：提示上行、减速下行、护盾柔和长音
+    skill(kind) {
+      if (!ctx || !sfxEnabled) return;
+      if (kind === 'hint') playTone(990, 'sine', 0.14, 0.18);
+      else if (kind === 'slow') playTone(440, 'triangle', 0.22, 0.20);
+      else if (kind === 'shield') playTone(660, 'sine', 0.32, 0.18);
+    },
+
     // 判定音效：perfect(高音上滑) / good(中音) / bad(短促低) / miss(低鸣) / wrongBin(双降音)
     sfx(result) {
       if (!ctx) return;

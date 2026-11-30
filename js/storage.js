@@ -60,7 +60,7 @@ Game.storage = {
 
   // ---- 玩家档案：key 'trash-rhythm-profile'，存评级/连击/错题，不改最高分接口 ----
   PROFILE_KEY: 'trash-rhythm-profile',
-  DEFAULT_PROFILE: { grades: {}, maxCombo: 0, totalRuns: 0, perfect: 0, wrongBook: {} },
+  DEFAULT_PROFILE: { grades: {}, maxCombo: 0, totalRuns: 0, perfect: 0, wrongBook: {}, xp: 0, seen: {}, correct: {} },
   GRADE_RANK: { C: 1, B: 2, A: 3, S: 4 },
 
   // 读档案，缺项用默认值补齐（兼容旧数据 / 沙箱禁用 localStorage）
@@ -73,6 +73,8 @@ Game.storage = {
     const p = Object.assign({}, this.DEFAULT_PROFILE, saved);
     if (!p.grades || typeof p.grades !== 'object') p.grades = {};
     if (!p.wrongBook || typeof p.wrongBook !== 'object') p.wrongBook = {};
+    if (!p.seen || typeof p.seen !== 'object') p.seen = {};
+    if (!p.correct || typeof p.correct !== 'object') p.correct = {};
     return p;
   },
 
@@ -82,24 +84,44 @@ Game.storage = {
     return p;
   },
 
-  // 结算时记一笔：评级取历史最好、连击取最大、错题累计次数
+  // 结算时记一笔：评级取最好、连击取最大、错题掌握度增减、经验累积
   recordRun(levelIdx, run) {
     const p = this.profile();
+    const now = Date.now();
     p.totalRuns = (p.totalRuns || 0) + 1;
     p.maxCombo = Math.max(p.maxCombo || 0, Number(run.maxCombo) || 0);
     p.perfect = (p.perfect || 0) + (Number(run.perfect) || 0);
+    p.xp = (p.xp || 0) + Math.round((run.score || 0) / 20) + (Number(run.perfect) || 0);
+
     const key = String(levelIdx);
     const grade = run.grade;
     if (grade && (this.GRADE_RANK[grade] || 0) > (this.GRADE_RANK[p.grades[key]] || 0)) {
       p.grades[key] = grade;
     }
+
+    // 本次答对的垃圾：图鉴三态里标记“见过 + 答对”，并在错题本里提升掌握度
+    (run.correctIds || []).forEach((id) => {
+      if (!id) return;
+      p.seen[id] = true;
+      p.correct[id] = true;
+      const item = p.wrongBook[id];
+      if (item) {
+        item.mastery = Math.min(3, (item.mastery || 0) + 1);
+        item.lastRight = now;
+      }
+    });
+
     (run.mistakes || []).forEach((m) => {
       const id = m.id || m.name;
       if (!id) return;
+      p.seen[id] = true;
       const item = p.wrongBook[id] || {
-        name: m.name || '', bin: m.bin, tip: m.tip || '', icon: m.icon || '', count: 0,
+        name: m.name || '', bin: m.bin, tip: m.tip || '', icon: m.icon || '',
+        count: 0, mastery: 0, lastWrong: 0, lastRight: 0,
       };
       item.count = (item.count || 0) + 1;
+      item.mastery = Math.max(0, (item.mastery || 0) - 1); // 再错一次，掌握度回退
+      item.lastWrong = now;
       item.name = item.name || m.name || '';
       item.bin = m.bin;
       item.tip = m.tip || item.tip;
@@ -109,12 +131,31 @@ Game.storage = {
     return this._writeProfile(p);
   },
 
-  // 错题按累计次数降序，供“我的错题”知识库页使用
+  // 错题复习权重：次数 + 7 天未复习加成 - 掌握度×2，供错题特训挑重点
+  wrongWeight(item) {
+    const staleDays = item.lastWrong ? (Date.now() - item.lastWrong) / 86400000 : 7;
+    const staleBonus = staleDays >= 7 ? 6 : 0;
+    return Math.max(0, (item.count || 0) + staleBonus - (item.mastery || 0) * 2);
+  },
+
+  // 错题按复习权重降序，供“我的错题”知识库页使用
   wrongBookList() {
     const p = this.profile();
     return Object.keys(p.wrongBook || {}).map((id) =>
       Object.assign({ id: id }, p.wrongBook[id])
-    ).sort((a, b) => (b.count || 0) - (a.count || 0));
+    ).sort((a, b) => this.wrongWeight(b) - this.wrongWeight(a));
+  },
+
+  // 错题特训取题池：按复习权重取前 limit 条
+  trainingPool(limit) {
+    return this.wrongBookList().slice(0, limit || 18);
+  },
+
+  // 经验等级：每 200 XP 升 1 级
+  xpLevel() {
+    const xp = this.profile().xp || 0;
+    return { level: Math.floor(xp / 200) + 1, current: xp % 200, need: 200,
+      percent: Math.round((xp % 200) / 200 * 100) };
   },
 
   // 清空错题本（知识库页可手动“已全部掌握”）
@@ -160,6 +201,7 @@ Game.storage = {
   LEADER_KEY: 'trash-rhythm-leaderboard',
   ACH_KEY: 'trash-rhythm-achievements',
   CUSTOM_KEY: 'trash-rhythm-custom-levels',
+  PK_KEY: 'trash-rhythm-pk-results',
 
   // 读本地排行榜（按分数降序，取前 20）
   leaderboard() {
@@ -177,7 +219,10 @@ Game.storage = {
   addLeaderboard(entry) {
     if (!entry || typeof entry.score !== 'number') return this.leaderboard();
     const list = this.leaderboard();
-    list.push(Object.assign({ date: new Date().toLocaleDateString('zh-CN') }, entry));
+    list.push(Object.assign({
+      date: new Date().toLocaleDateString('zh-CN'),
+      ts: Date.now(), // 仅用于月度报告筛选，不参与任何游戏判定
+    }, entry));
     list.sort((a, b) => (b.score || 0) - (a.score || 0));
     const top = list.slice(0, 20);
     try { localStorage.setItem(this.LEADER_KEY, JSON.stringify(top)); } catch (e) { /* 忽略 */ }
@@ -203,6 +248,58 @@ Game.storage = {
     }
   },
 
+  // 月度学习报告：按本机日期筛选本月成绩，输出可复制文本（无后端）
+  monthlyReport(date) {
+    const d = date || new Date();
+    const year = d.getFullYear();
+    const month = d.getMonth();
+    const list = this.leaderboard().filter((e) => {
+      const ts = Number(e.ts);
+      if (!isFinite(ts) || !ts) return false;
+      const when = new Date(ts);
+      return when.getFullYear() === year && when.getMonth() === month;
+    });
+    if (!list.length) {
+      return year + ' 年 ' + (month + 1) + ' 月暂无成绩记录。';
+    }
+    const sum = list.reduce((acc, e) => acc + (Number(e.score) || 0), 0);
+    const best = list.reduce((a, b) => (Number(b.score) || 0) > (Number(a.score) || 0) ? b : a);
+    const acc = Math.round(list.reduce((a, e) => a + (Number(e.acc) || 0), 0) / list.length);
+    return year + ' 年 ' + (month + 1) + ' 月学习报告\n'
+      + '完成局数：' + list.length + '\n'
+      + '总分：' + sum + ' · 最高分：' + (best.score || 0) + '\n'
+      + '平均准确率：' + acc + '%\n'
+      + '最佳评级：' + (best.grade || '--') + '\n'
+      + '最近记录：' + list.slice(0, 5).map((e) =>
+        (e.level || e.mode || '关卡') + ' ' + (e.score || 0) + ' 分').join('、');
+  },
+
+  // 异步 PK：同一挑战码下的本地成绩留档，供朋友导入/对比
+  pkResults(code) {
+    if (!code) return [];
+    try {
+      const raw = localStorage.getItem(this.PK_KEY);
+      const all = raw ? JSON.parse(raw) : {};
+      const list = all && all[code] ? all[code] : [];
+      return Array.isArray(list) ? list : [];
+    } catch (e) { /* 落到空数组 */ }
+    return [];
+  },
+
+  addPkResult(code, entry) {
+    if (!code || !entry) return this.pkResults(code);
+    let all = {};
+    try {
+      const raw = localStorage.getItem(this.PK_KEY);
+      all = raw ? JSON.parse(raw) || {} : {};
+    } catch (e) { /* 首次写入 */ }
+    const list = Array.isArray(all[code]) ? all[code] : [];
+    list.push(Object.assign({ ts: Date.now() }, entry));
+    all[code] = list.slice(-10);
+    try { localStorage.setItem(this.PK_KEY, JSON.stringify(all)); } catch (e) { /* 忽略 */ }
+    return all[code];
+  },
+
   // 成就：去重保存 id
   achievements() {
     try {
@@ -219,6 +316,20 @@ Game.storage = {
     list.push(id);
     try { localStorage.setItem(this.ACH_KEY, JSON.stringify(list)); } catch (e) { /* 忽略 */ }
     return true;
+  },
+
+  // 成长外观：默认始终可用，S 评级解锁薄荷青，30 连击解锁海洋金
+  unlockedCosmetics() {
+    const got = this.achievements();
+    const p = this.profile();
+    const unlocked = ['default'];
+    if (got.indexOf('perfect-s') !== -1 || Object.values(p.grades || {}).indexOf('S') !== -1) {
+      unlocked.push('mint');
+    }
+    if (got.indexOf('combo-30') !== -1 || (p.maxCombo || 0) >= 30) {
+      unlocked.push('gold');
+    }
+    return unlocked;
   },
 
   // 自定义关卡
@@ -245,6 +356,7 @@ Game.storage = {
     bgm: true, sfx: true, volume: 0.85, theme: 'sky',
     largeText: false, reduceMotion: false,
     offsetMs: 0, speed: 1, voice: false, // 判定偏移 / 下落速度倍率 / 语音播报
+    shapeMark: true, cosmetic: 'default', // 桶位形状标记 / 成就外观
   },
 
   // 读设置（缺项用默认值补齐，兼容旧数据）
@@ -267,6 +379,9 @@ Game.storage = {
       speed: typeof saved.speed === 'number' && saved.speed >= 0.7 && saved.speed <= 1.5
         ? saved.speed : 1,
       voice: saved.voice === true,
+      shapeMark: saved.shapeMark !== false,
+      cosmetic: this.unlockedCosmetics().indexOf(saved.cosmetic) !== -1
+        ? saved.cosmetic : this.DEFAULTS.cosmetic,
     };
   },
 
@@ -283,7 +398,7 @@ Game.storage = {
   resetAll() {
     this._mem = {};
     [this.KEY, this.PROFILE_KEY, this.FAV_KEY, this.SET_KEY,
-      this.LEADER_KEY, this.ACH_KEY, this.CUSTOM_KEY].forEach((k) => {
+      this.LEADER_KEY, this.ACH_KEY, this.CUSTOM_KEY, this.PK_KEY].forEach((k) => {
       try { localStorage.removeItem(k); } catch (e) { /* 忽略 */ }
     });
   },

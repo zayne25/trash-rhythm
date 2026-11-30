@@ -902,4 +902,17 @@
 
 ## 阶段五：部署与文档（待填）
 
-（待填）
+### 11月30日 · 移动端模式折叠与章节地图
+- 提示词：“评审现场手机屏幕小，十几个模式按钮不能挤爆关卡页；把章节进度、难度矩阵做进关卡页，但不要锁关卡，老师要能任意跳演示。”
+- AI 输出的问题：AI 初版只把按钮换行，手机竖屏仍然占满半屏；章节地图按成绩锁关，课堂演示无法直接跳第 6 关；`aria-expanded` 与显示状态不同步。
+- 我的修改：`index.html` 加 `#mode-toggle/#mode-buttons`，`@media(max-width:640px)` 默认折叠、点击切 `.expanded` 并同步 `aria-expanded`；`renderChapterMap()` 用 `Game.CHAPTERS` + `profile.grades` 显示进度徽章和四维矩阵条，点击只作快捷入口不锁关。浏览器实测 6 个节点、10 个模式按钮，折叠/展开正常。
+
+### 11月30日 · 四人合作、异步 PK 与分享码
+- 提示词：“补社交互动：四人合作、异步 PK、自定义关卡分享码；不接后端，不用云排名。”
+- AI 输出的问题：AI 初版把合作模式做成同时分屏，手机端不可读；PK 挑战码只带 seed 不带目标分，朋友打完也无法比较；接力结算页的“再来一局”会沿用旧 scores，导致第 5 个玩家被算进四人结果。
+- 我的修改：合作改成本机接力，同 seed 依次完成 4 人并汇总团队分；PK 码格式 `PK-种子36-目标分36`，`parsePkCode()` 还原 seed 与目标分，海报里印码；`main.retry()` 在 duel≥2 / coop≥4 时重置 scores 与 player。浏览器实测四人成绩 1/2/3/4 条齐全、PK 码 `PK-8BG1T-XC` 目标 1200、分享码 90 字符可往返导入。
+
+### 11月30日 · 成长奖励、月度报告与演示模式边界
+- 提示词：“加经验等级、成就外观、月度学习报告；演示模式无限生命和提示，但不能污染档案和排行榜。”
+- AI 输出的问题：AI 初版演示模式仍调用 `Game.storage.set()` 写最高分，且 `checkAchievements()` 被整体跳过导致 `class-guide` 永不解锁；月度报告直接遍历 top20，跨月数据会被误算；外观选项没有按成就禁用。
+- 我的修改：`showResult()` 演示分支跳过 `set/recordRun/addLeaderboard/checkAchievements`，单独解锁 `class-guide`；`storage.addLeaderboard()` 写 `ts`，`monthlyReport()` 按本机年月过滤；`unlockedCosmetics()` 根据 S 评级/30 连击控制选项。浏览器验证演示后 leaderboard 数量不变、月度报告筛出 5 局、外观选项按成就解锁。

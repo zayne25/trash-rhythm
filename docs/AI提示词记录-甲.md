@@ -117,4 +117,17 @@
 
 ## 阶段五：联调与调试（待填）
 
-（待填）
+### 11月30日 · 环保能量与主动技能判定接口
+- 提示词：“实施这份方案；全部完成，不分甲乙丙界限。加环保能量与提示/减速/护盾技能，判定窗口、时间源和得分倍率一律不许改。”
+- AI 输出的问题：初版思路想用“把 note.hitTime 往后挪”实现减速，会直接破坏 audio.getTime() 唯一时间源；护盾若写成跳过整个失误分支，会把错题记录和连击清零一起吞掉。
+- 我的修改：`judge.js` 只新增 ENERGY/SKILL_COST 与 `useSkill()`，命中攒能量；减速只返回 `speedFactor(t)` 给渲染层平滑改变下落观感，hitTime 不动；护盾只挡扣命，combo 仍清零、mistakes 仍记录。浏览器实测提示 30/减速 50/护盾 70 扣能量正确，护盾抵消后 lives 3→3、shieldUsed=1。
+
+### 11月30日 · 每周挑战与错题掌握度
+- 提示词：“补章节地图、难度矩阵、每周挑战、错题掌握度与条件分类卡，保持本地榜单、不得引入后端。”
+- AI 输出的问题：`seedForWeek` 若直接用本地周数会在跨年周算错；错题特训最初只用 `wrongBookList()` 按累计次数排序，久未复习但掌握度高的题权重不准。
+- 我的修改：`chart.js` 用 ISO 周四锚点生成 `weekly-YYYY-WW`；`storage.js` 新增 `wrongWeight/trainingPool`，权重 = 次数 + 7 天未复习加成 − 掌握度×2；`main.newRun()` 的 training 分支改读 `trainingPool()`。浏览器实测周挑战 seed=`weekly-2026-49`、44 颗同周同谱。
+
+### 11月30日 · 通关和弦与结果驱动音乐
+- 提示词：“BGM/音效必须 WebAudio 程序合成，补通关和弦和结果反馈音乐，不要外部音频文件。”
+- AI 输出的问题：AI 初版把和弦直接写在 `sfx()` 的 default 分支，关闭音效时仍会响；`victory()` 若在 `stop()` 后创建上下文会拿不到已建好的 GainNode。
+- 我的修改：新增独立 `victory()` 与 `skill()`，都先判断 `sfxEnabled` 和 ctx；和弦用三个 triangle 振荡器错峰 60ms 程序合成。`main.endRun()` 在 `audio.stop()` 之前触发通关和弦，演示模式跳过。浏览器结算时无音频报错。

@@ -170,6 +170,17 @@ Game.chart = (function () {
       return 'daily-' + d.getFullYear() + m + day;
     },
 
+    // 每周挑战种子：同一 ISO 周内所有人拿到同一份谱面
+    seedForWeek(date) {
+      const d = date || new Date();
+      const target = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+      const day = target.getUTCDay() || 7;
+      target.setUTCDate(target.getUTCDate() + 4 - day);
+      const yearStart = new Date(Date.UTC(target.getUTCFullYear(), 0, 1));
+      const week = Math.ceil((((target - yearStart) / 86400000) + 1) / 7);
+      return 'weekly-' + target.getUTCFullYear() + '-' + String(week).padStart(2, '0');
+    },
+
     // 开局绑定时间（main.js 在 audio.start() 之后调用）
     // ★组长热修 2026-11-18（甲确认时请知悉）：不再加 startTime，hitTime 必须与
     // audio.getTime() 同基准（相对时钟起点）。否则 dtn = (startTime+offset) - (currentTime-startTime)

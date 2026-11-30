@@ -101,7 +101,8 @@ window.Game = window.Game || { state: null };
   }
   function drawSpawnHints(ctx, t, notes, speed) {
     const HINT = Game.render.HINT || HINT_DEFAULT;
-    const visibleAt = (Game.render.JUDGE_Y + 40) / speed; // 距落线多少秒时瓦片开始进入屏幕
+    const noteSpeed = speed * Game.judge.speedFactor(t); // 与 render 的减速观感一致
+    const visibleAt = (Game.render.JUDGE_Y + 40) / noteSpeed; // 距落线多少秒时瓦片开始进入屏幕
     const c = hintColor();
     ctx.save();
     for (const n of notes) {
@@ -135,11 +136,12 @@ window.Game = window.Game || { state: null };
     const cfg = Game.storage.settings();
     // 音效开关（设置弹窗）：关闭时跳过播放（存储层仍照常记录）
     if (cfg.sfx) Game.audio.sfx(ev.result);
-    Game.fx.spawnJudge(ev.note.x, Game.render.JUDGE_Y, ev.result);
-    // 变废为宝：可回收物完美命中时给一圈再生动画
-    if (ev.result === 'perfect' && ev.note.bin === 0) {
-      Game.fx.spawnRecycle(ev.note.x, Game.render.JUDGE_Y - 16);
+    Game.fx.spawnJudge(ev.note.x, Game.render.JUDGE_Y, ev.result, ev.shielded);
+    // 四类垃圾各有自己的"变废为宝"反馈：完美命中给一圈对应处理动画
+    if (ev.result === 'perfect' && ev.note.trash) {
+      Game.fx.spawnRecycle(ev.note.x, Game.render.JUDGE_Y - 16, ev.note.bin);
     }
+    if (ev.shielded) Game.ui.showSkillTip('护盾抵消一次失误');
     // 连击分层：audio.js 按 combo 自动加切分镲/高音琶音
     Game.audio.setIntensity(st.combo);
     // 分类错 / 漏接：不再弹知识点卡片（会遮挡下落物），只做轻量反馈（音效/特效/扣命），
@@ -160,6 +162,12 @@ window.Game = window.Game || { state: null };
     // 最大连击：apply 先更新 combo 再回调，这里顺势记账（供结算页显示）
     if ((ev.result === 'perfect' || ev.result === 'good') && st.combo > st.maxCombo) {
       st.maxCombo = st.combo;
+    }
+    // 本局答对清单：结算时写进图鉴三态与错题掌握度（bad 也算分类正确）
+    if ((ev.result === 'perfect' || ev.result === 'good' || ev.result === 'bad')
+      && ev.note.trash) {
+      if (!st.correctIds) st.correctIds = [];
+      st.correctIds.push(ev.note.trash.id);
     }
     // 学会新垃圾：首次答对给轻提示音；开启语音播报时由 ui 读出名称
     if ((ev.result === 'perfect' || ev.result === 'good') && ev.note.trash) {
@@ -187,13 +195,13 @@ window.Game = window.Game || { state: null };
     const level = Object.assign({}, base || Game.LEVELS[0]);
     level.speed = Math.max(80, level.speed * speedScale);
 
-    // 按模式选垃圾池：错题特训只刷错题；自定义关卡直接用传入池；其余按 diff 过滤
+    // 按模式选垃圾池：错题特训按复习权重挑重点；自定义关卡直接用传入池；其余按 diff 过滤
     let pool;
     if (opts.mode === 'training') {
-      const ids = Game.storage.wrongBookList().map((w) => w.id);
+      const ids = Game.storage.trainingPool(opts.count || 18).map((w) => w.id);
       pool = Game.TRASH.filter((item) => ids.indexOf(item.id) !== -1);
       if (!pool.length) pool = Game.TRASH.filter((item) => item.diff <= level.diff);
-      opts = Object.assign({}, opts, { count: Math.min(opts.count || 18, pool.length) });
+      opts = Object.assign({}, opts, { count: Math.min(opts.count || pool.length, pool.length) });
     } else if (opts.pool && opts.pool.length) {
       pool = opts.pool;
     } else {
@@ -202,7 +210,8 @@ window.Game = window.Game || { state: null };
 
     const seed = opts.seed !== undefined && opts.seed !== null
       ? opts.seed
-      : (opts.mode === 'daily' ? Game.chart.seedForDate() : null);
+      : opts.mode === 'daily' ? Game.chart.seedForDate()
+        : opts.mode === 'weekly' ? Game.chart.seedForWeek() : null;
     const chartOpts = Object.assign({}, opts, { seed: seed });
     const notes = Game.chart.generate(level, pool, chartOpts);
     const startTime = Game.audio.start(level);
@@ -219,12 +228,24 @@ window.Game = window.Game || { state: null };
       speedScale: speedScale,
       inputOffsetMs: cfg.offsetMs || 0,
       duel: opts.duel || null,
-      learner: opts.player || opts.learner || 0, // 双人对战入口传 player:1/2，旧 opts.learner 仍兼容
+      coop: opts.coop || null,
+      pk: opts.pk || null,
+      demo: opts.mode === 'demo',
+      learner: opts.player || opts.learner || 0, // 接力模式传 player:1/2/3/4，旧 opts.learner 仍兼容
       learned: [],
+      correctIds: [],
       score: 0,
       combo: 0,
       maxCombo: 0,
-      lives: opts.lives || 3,
+      lives: opts.lives || (opts.mode === 'demo' ? Infinity : 3),
+      // 环保能量与主动技能（演示模式默认满能量）
+      energy: opts.mode === 'demo' ? Game.judge.ENERGY.max : 0,
+      hintBin: null,
+      hintUntil: 0,
+      slowFrom: 0,
+      slowUntil: 0,
+      shieldActive: false,
+      shieldUsed: 0,
       // 本局用时：对游戏时钟取差（暂停冻结、丢帧不影响）
       beginAt: Game.audio.getTime(),
       elapsed: 0,
@@ -246,6 +267,7 @@ window.Game = window.Game || { state: null };
   // ---- 结算：audio 停排、场景切 result，数值由 ui.showResult 读取 ----
   function endRun(cleared) {
     stopLoop();
+    if (cleared && !(Game.state && Game.state.demo)) Game.audio.victory();
     Game.audio.stop();
     Game.state.scene = 'result';             // 主循环下帧自然停
     Game.ui.showResult();
@@ -254,6 +276,26 @@ window.Game = window.Game || { state: null };
 
   Game.main = {
     newRun: newRun,
+
+    // 主动技能入口：时间仍取 Game.audio.getTime()，judge 只改视觉/护盾状态
+    useSkill(kind) {
+      const st = Game.state;
+      if (!st || st.scene !== 'playing') return false;
+      const t = Game.audio.getTime();
+      const ok = Game.judge.useSkill(kind, t);
+      if (ok) {
+        if (Game.audio.skill) Game.audio.skill(kind);
+        if (kind === 'hint' && st.hintBin != null) {
+          Game.ui.showSkillTip('提示：下一颗投「' + Game.render.BIN_NAMES[st.hintBin] + '」桶');
+        } else if (kind === 'slow') {
+          Game.ui.showSkillTip('节拍不变，垃圾下落变慢 5 秒');
+        } else if (kind === 'shield') {
+          Game.ui.showSkillTip('护盾就位：抵消下一次失误扣命');
+        }
+        Game.ui.updateHUD();
+      }
+      return ok;
+    },
 
     // Esc/P 或按钮：playing ⇄ paused，音频时钟 suspend/resume 零漂移
     togglePause() {
@@ -282,7 +324,17 @@ window.Game = window.Game || { state: null };
 
     retry() {
       const st = Game.state;
-      newRun(st && st.levelIdx !== undefined ? st.levelIdx : 0, st && st.opts);
+      const opts = st && st.opts ? Object.assign({}, st.opts) : null;
+      // 接力模式完整跑完后点"再来一局"视为新一轮，清掉旧的接力成绩
+      if (opts && opts.duel && opts.duel.scores.length >= 2) {
+        opts.duel = { seed: opts.duel.seed, scores: [] };
+        opts.player = 1;
+      }
+      if (opts && opts.coop && opts.coop.scores.length >= 4) {
+        opts.coop = { seed: opts.coop.seed, scores: [] };
+        opts.player = 1;
+      }
+      newRun(st && st.levelIdx !== undefined ? st.levelIdx : 0, opts);
     },
   };
 
