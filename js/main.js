@@ -132,15 +132,25 @@ window.Game = window.Game || { state: null };
   // ---- 判定回调：所有视觉/听觉反馈统一在这里分发（judge 纯逻辑，不碰 DOM）----
   function onJudge(ev) {
     const st = Game.state;
+    const cfg = Game.storage.settings();
     // 音效开关（设置弹窗）：关闭时跳过播放（存储层仍照常记录）
-    if (Game.storage.settings().sfx) Game.audio.sfx(ev.result);
+    if (cfg.sfx) Game.audio.sfx(ev.result);
     Game.fx.spawnJudge(ev.note.x, Game.render.JUDGE_Y, ev.result);
+    // 变废为宝：可回收物完美命中时给一圈再生动画
+    if (ev.result === 'perfect' && ev.note.bin === 0) {
+      Game.fx.spawnRecycle(ev.note.x, Game.render.JUDGE_Y - 16);
+    }
+    // 连击分层：audio.js 按 combo 自动加切分镲/高音琶音
+    Game.audio.setIntensity(st.combo);
     // 分类错 / 漏接：不再弹知识点卡片（会遮挡下落物），只做轻量反馈（音效/特效/扣命），
     // 题目统一收进 st.mistakes，由结算页分区集中展示（选错 / 漏接 分开归类，用户要求区分）。
     // 漏接同样值得回顾：玩家没来得及处理，正确分类知识点照样要补。
     if (ev.result === 'wrongBin' || ev.result === 'miss') {
+      // 非阻断知识横幅（丙 2026-11-30）：只在 HUD 下方轻提示，不遮挡下落物
+      Game.ui.showKnowledgeTip(ev.note, ev.result);
       st.mistakes.push({
         kind: ev.result,               // 'wrongBin' = 选错（按了但分类错）/'miss' = 漏接（没按）
+        id: ev.note.trash.id,          // 错题本按 id 聚合，跨局累计
         icon: ev.note.trash.icon || '',
         name: ev.note.trash.name,
         bin: ev.note.bin,              // 该垃圾应投入的分类
@@ -151,40 +161,85 @@ window.Game = window.Game || { state: null };
     if ((ev.result === 'perfect' || ev.result === 'good') && st.combo > st.maxCombo) {
       st.maxCombo = st.combo;
     }
+    // 学会新垃圾：首次答对给轻提示音；开启语音播报时由 ui 读出名称
+    if ((ev.result === 'perfect' || ev.result === 'good') && ev.note.trash) {
+      const id = ev.note.trash.id;
+      if (!st.learned) st.learned = [];
+      if (st.learned.indexOf(id) === -1) {
+        st.learned.push(id);
+        if (cfg.voice && typeof Game.ui.speakTrash === 'function') {
+          Game.ui.speakTrash(ev.note.trash);
+        } else if (cfg.sfx) {
+          Game.audio.knowledgeChime();
+        }
+      }
+    }
   }
 
   // ---- 开局流程（ARCHITECTURE 第 6 节规定的顺序）----
-  function newRun(levelIdx) {
-    const level = Game.LEVELS[levelIdx];
-    const pool = Game.TRASH.filter((item) => item.diff <= level.diff);
-    const notes = Game.chart.generate(level, pool);
+  // 2026-11-30：支持 opts.mode（story/training/endless/daily/custom/duel）、
+  // seed（挑战码）、speedScale、pool、levelKey；旧的 newRun(0) 行为完全兼容。
+  function newRun(levelIdx, opts) {
+    opts = opts || {};
+    const cfg = Game.storage.settings();
+    const speedScale = opts.speedScale || cfg.speed || 1;
+    const base = typeof levelIdx === 'number' ? Game.LEVELS[levelIdx] : levelIdx;
+    const level = Object.assign({}, base || Game.LEVELS[0]);
+    level.speed = Math.max(80, level.speed * speedScale);
+
+    // 按模式选垃圾池：错题特训只刷错题；自定义关卡直接用传入池；其余按 diff 过滤
+    let pool;
+    if (opts.mode === 'training') {
+      const ids = Game.storage.wrongBookList().map((w) => w.id);
+      pool = Game.TRASH.filter((item) => ids.indexOf(item.id) !== -1);
+      if (!pool.length) pool = Game.TRASH.filter((item) => item.diff <= level.diff);
+      opts = Object.assign({}, opts, { count: Math.min(opts.count || 18, pool.length) });
+    } else if (opts.pool && opts.pool.length) {
+      pool = opts.pool;
+    } else {
+      pool = Game.TRASH.filter((item) => item.diff <= level.diff);
+    }
+
+    const seed = opts.seed !== undefined && opts.seed !== null
+      ? opts.seed
+      : (opts.mode === 'daily' ? Game.chart.seedForDate() : null);
+    const chartOpts = Object.assign({}, opts, { seed: seed });
+    const notes = Game.chart.generate(level, pool, chartOpts);
     const startTime = Game.audio.start(level);
     Game.chart.attach(notes);                // hitTime 与 audio.getTime() 同基准（相对时钟起点）
 
     Game.state = {
       scene: 'playing',
-      levelIdx: levelIdx,
+      levelIdx: typeof levelIdx === 'number' ? levelIdx : (opts.levelKey || 0),
       level: level,
       notes: notes,
+      mode: opts.mode || 'story',
+      seed: seed,
+      opts: opts,
+      speedScale: speedScale,
+      inputOffsetMs: cfg.offsetMs || 0,
+      duel: opts.duel || null,
+      learner: opts.learner || 0,
+      learned: [],
       score: 0,
       combo: 0,
       maxCombo: 0,
-      lives: 3,
-      // 本局用时（丙 2026-11-23）：不累计 dt（丢帧环境会走慢），改为对游戏时钟取差——
-      // beginAt 在开局瞬间取值（约 -2，含 READY 前奏），暂停时 audio 时钟冻结、用时自然停
+      lives: opts.lives || 3,
+      // 本局用时：对游戏时钟取差（暂停冻结、丢帧不影响）
       beginAt: Game.audio.getTime(),
       elapsed: 0,
       judged: 0,
-      mistakes: [],                          // 答错的题目（结算页集中回顾）
+      mistakes: [],
       counts: { perfect: 0, good: 0, bad: 0, miss: 0, wrongBin: 0 },
-      pressedBin: null,                      // 仅供 render 按下高亮（input 写、render 读）
+      pressedBin: null,
       pressedAt: null,
       onJudge: onJudge,
     };
 
-    Game.ui.startLevel(levelIdx);
-    Game.input.refocus();                    // 开局抢键盘焦点（线上 iframe 环境必修）
+    Game.ui.startLevel(typeof levelIdx === 'number' ? levelIdx : (opts.levelKey || 0), level, opts);
+    Game.input.refocus();
     Game.ui.showReadyGo();
+    if (level.story) Game.ui.showStory(level.story);
     startLoop();
   }
 
@@ -227,7 +282,7 @@ window.Game = window.Game || { state: null };
 
     retry() {
       const st = Game.state;
-      newRun(st && st.levelIdx !== undefined ? st.levelIdx : 0);
+      newRun(st && st.levelIdx !== undefined ? st.levelIdx : 0, st && st.opts);
     },
   };
 

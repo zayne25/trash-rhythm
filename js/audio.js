@@ -6,6 +6,8 @@ window.Game = window.Game || {};
 Game.audio = (function () {
   let ctx = null;              // AudioContext，首次 start() 时创建（用户手势内）
   let master = null;           // master GainNode，统一控制总音量
+  let bgmGain = null;          // BGM 独立通道（设置页开关只静音这条）
+  let sfxGain = null;          // 音效独立通道（设置页开关只静音这条）
   let startTime = 0;           // 谱面绝对起始时间 = ctx.currentTime + 准备时间
   let running = false;         // 是否处于可计时的运行状态
   let schedulerTimer = null;   // BGM 八分音符调度定时器
@@ -15,6 +17,8 @@ Game.audio = (function () {
   let nextStepTime = 0;        // 下一个待排程节拍的绝对音频时间
   let step = 0;                // 小节内步号 0~7（8 步 = 一小节）
   let bassIdx = 0;             // 贝斯音序游标（跨小节循环五声音阶）
+  let bassScale = null;        // 当前关卡的贝斯音阶（关卡主题）
+  let layer = 0;               // 连击分层：0 基础 / 1 加切分镲 / 2 加高音琶音
   let noiseBuffer = null;      // 复用的白噪声缓冲（军鼓/踩镲共用，避免反复生成）
 
   const MASTER_VOLUME = 0.85;  // 契约：总音量 0.85
@@ -23,8 +27,36 @@ Game.audio = (function () {
   const TICK_MS = 40;          // 调度器轮询间隔 40ms（契约注释值）
   const STEPS_PER_BAR = 8;     // 每小节 8 步（八分音符）
 
+  // 设置可能在 AudioContext 创建前就应用，先存期望值，ensureCtx 时落地
+  let desiredVolume = MASTER_VOLUME;
+  let bgmEnabled = true;
+  let sfxEnabled = true;
+
   // A2 附近五声音阶（A 角调式：A C D E G），贝斯循环取音
   const BASS_SCALE = [110.0, 130.81, 146.83, 164.81, 196.0];
+
+  // 关卡主题音阶：同一套程序化鼓组，换调式就有场景辨识度（无外部音频）
+  const THEME_SCALES = {
+    sky:    [110.0, 130.81, 146.83, 164.81, 196.0],   // 晴空：A 角五声
+    mint:   [98.0, 116.54, 130.81, 146.83, 174.61],   // 社区：G 角五声
+    ocean:  [123.47, 146.83, 164.81, 185.0, 220.0],   // 校园：B 角五声
+    trick:  [92.5, 110.0, 123.47, 138.59, 164.81],    // 易错特训：低沉警示
+    fest:   [130.81, 164.81, 196.0, 220.0, 261.63],   // 节日：明亮上行
+    endless:[110.0, 146.83, 164.81, 196.0, 233.08],   // 无尽：悬疑五声
+  };
+
+  // 高音琶音（连击 ×1.5 时叠加）：同一音阶高八度，短促清洁
+  function playArp(t, freq) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq * 4, t);
+    gain.gain.setValueAtTime(0.12, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 0.7);
+    osc.connect(gain).connect(bgmGain);
+    osc.start(t);
+    osc.stop(t + stepDur * 0.8);
+  }
 
   // 首次调用时创建 AudioContext 与 master GainNode（单一职责：只管初始化）
   function ensureCtx() {
@@ -32,8 +64,14 @@ Game.audio = (function () {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       ctx = new Ctx();
       master = ctx.createGain();
-      master.gain.value = MASTER_VOLUME;
+      master.gain.value = desiredVolume;
       master.connect(ctx.destination);
+      bgmGain = ctx.createGain();
+      bgmGain.gain.value = bgmEnabled ? 1 : 0;
+      bgmGain.connect(master);
+      sfxGain = ctx.createGain();
+      sfxGain.gain.value = sfxEnabled ? 1 : 0;
+      sfxGain.connect(master);
       noiseBuffer = createNoiseBuffer();
     }
     return ctx;
@@ -58,7 +96,7 @@ Game.audio = (function () {
     osc.frequency.exponentialRampToValueAtTime(45, t + 0.12);
     gain.gain.setValueAtTime(0.9, t);
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-    osc.connect(gain).connect(master);
+    osc.connect(gain).connect(bgmGain);
     osc.start(t);
     osc.stop(t + 0.25);
   }
@@ -74,7 +112,7 @@ Game.audio = (function () {
     filter.Q.value = 0.8;
     gain.gain.setValueAtTime(0.6, t);
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-    src.connect(filter).connect(gain).connect(master);
+    src.connect(filter).connect(gain).connect(bgmGain);
     src.start(t);
     src.stop(t + 0.15);
   }
@@ -89,7 +127,7 @@ Game.audio = (function () {
     filter.frequency.value = 6000;
     gain.gain.setValueAtTime(accent ? 0.30 : 0.14, t);
     gain.gain.exponentialRampToValueAtTime(0.001, t + (accent ? 0.08 : 0.04));
-    src.connect(filter).connect(gain).connect(master);
+    src.connect(filter).connect(gain).connect(bgmGain);
     src.start(t);
     src.stop(t + 0.1);
   }
@@ -103,7 +141,7 @@ Game.audio = (function () {
     gain.gain.setValueAtTime(0.35, t);
     gain.gain.setValueAtTime(0.35, t + stepDur * 0.6);
     gain.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 0.95);
-    osc.connect(gain).connect(master);
+    osc.connect(gain).connect(bgmGain);
     osc.start(t);
     osc.stop(t + stepDur);
   }
@@ -121,9 +159,15 @@ Game.audio = (function () {
     } else if (s === 2 || s === 6) {     // step2/6：军鼓
       playSnare(t);
     }
-    if (s === 0 || s === 3 || s === 6) { // step0/3/6：贝斯，五声音阶循环
-      playBass(t, BASS_SCALE[bassIdx % BASS_SCALE.length]);
+    if (s === 0 || s === 3 || s === 6) { // step0/3/6：贝斯，关卡主题音阶循环
+      playBass(t, bassScale[bassIdx % bassScale.length]);
       bassIdx++;
+    }
+    if (layer >= 1 && (s === 1 || s === 3 || s === 5 || s === 7)) {
+      playHiHat(t, false);               // 连击 ≥10：补切分镲，节奏更密
+    }
+    if (layer >= 2 && (s === 2 || s === 6)) {
+      playArp(t, bassScale[(bassIdx + 2) % bassScale.length]); // 连击 ≥25：高音琶音
     }
   }
 
@@ -154,7 +198,7 @@ Game.audio = (function () {
     osc.frequency.setValueAtTime(freq, t);
     gain.gain.setValueAtTime(vol, t);
     gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    osc.connect(gain).connect(master);
+    osc.connect(gain).connect(sfxGain);
     osc.start(t);
     osc.stop(t + dur + 0.02);
   }
@@ -170,7 +214,7 @@ Game.audio = (function () {
     osc.frequency.exponentialRampToValueAtTime(1560, t + 0.1);
     gain.gain.setValueAtTime(0.4, t);
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
-    osc.connect(gain).connect(master);
+    osc.connect(gain).connect(sfxGain);
     osc.start(t);
     osc.stop(t + 0.17);
   }
@@ -186,7 +230,7 @@ Game.audio = (function () {
     osc.frequency.setValueAtTime(440, t2);
     gain.gain.setValueAtTime(0.35, t2);
     gain.gain.exponentialRampToValueAtTime(0.001, t2 + 0.18);
-    osc.connect(gain).connect(master);
+    osc.connect(gain).connect(sfxGain);
     osc.start(t2);
     osc.stop(t2 + 0.2);
   }
@@ -205,6 +249,8 @@ Game.audio = (function () {
       stepDur = 60 / bpm / 2;
       step = 0;
       bassIdx = 0;
+      layer = 0;
+      bassScale = THEME_SCALES[(level && level.theme) || 'sky'] || THEME_SCALES.sky;
       running = true;
       startTime = ctx.currentTime + READY_TIME;
       // 从准备期结束的那个节拍开始排，保证 BGM 与谱面同源对齐
@@ -244,6 +290,45 @@ Game.audio = (function () {
       if (running && ctx && ctx.state === 'suspended') {
         ctx.resume();
       }
+    },
+
+    // 设置：总音量 0~1（0.85 为默认值，与契约一致）
+    setVolume(v) {
+      desiredVolume = typeof v === 'number' && isFinite(v)
+        ? Math.max(0, Math.min(1, v)) : MASTER_VOLUME;
+      if (master) master.gain.value = desiredVolume;
+    },
+
+    // 设置：BGM 与音效独立开关，互不影响
+    setBgmEnabled(on) {
+      bgmEnabled = !!on;
+      if (bgmGain) bgmGain.gain.value = bgmEnabled ? 1 : 0;
+    },
+
+    setSfxEnabled(on) {
+      sfxEnabled = !!on;
+      if (sfxGain) sfxGain.gain.value = sfxEnabled ? 1 : 0;
+    },
+
+    // 连击分层：由 main.onJudge 调用，combo≥10 加切分镲、≥25 加高音琶音
+    setIntensity(combo) {
+      layer = combo >= 25 ? 2 : combo >= 10 ? 1 : 0;
+    },
+
+    // 学会新垃圾时的轻提示音（比 perfect 更柔，避免干扰节奏）
+    knowledgeChime() {
+      if (!ctx) return;
+      playTone(1320, 'sine', 0.14, 0.18);
+      const t = ctx.currentTime + 0.08;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1760, t);
+      gain.gain.setValueAtTime(0.16, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      osc.connect(gain).connect(sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.18);
     },
 
     // 判定音效：perfect(高音上滑) / good(中音) / bad(短促低) / miss(低鸣) / wrongBin(双降音)

@@ -12,6 +12,7 @@ window.Game = window.Game || {};
   const SHAKE = { life: 0.3, amp: 8 };                        // 震屏：0.3s 幅度 8px
   const PART = { count: 8, life: 0.5, speed: 260, size: 4 };  // perfect 粒子：8 个放射飞散
   const TAP = { r0: 8, r1: 22, life: 0.25, color: '#9ca3af' };// 空按小圆环（灰）
+  const RECYCLE = { life: 0.9, color: '#3b82f6' };             // 可回收物 Perfect 再生小动画
   const FONT = 'system-ui, "Microsoft YaHei", sans-serif';
 
   // 生成一个新效果对象（统一入口，保证都带 t/life/kind）
@@ -67,6 +68,11 @@ window.Game = window.Game || {};
       });
     },
 
+    // 变废为宝：可回收物 Perfect 时画一圈再生箭头并上浮“再生”字样
+    spawnRecycle(x, y) {
+      newEffect('recycle', RECYCLE.life, { x: x, y: y, color: RECYCLE.color });
+    },
+
     // 累加各效果生命时间并移除过期项（dt 由 main clamp 后传入）
     update(dt) {
       for (const e of effects) e.t += dt;
@@ -80,6 +86,7 @@ window.Game = window.Game || {};
         if (e.kind === 'ring' || e.kind === 'tap') drawRing(ctx, e);
         else if (e.kind === 'text') drawFloatText(ctx, e);
         else if (e.kind === 'part') drawParticles(ctx, e);
+        else if (e.kind === 'recycle') drawRecycle(ctx, e);
         ctx.restore();
       }
     },
@@ -135,5 +142,22 @@ window.Game = window.Game || {};
       ctx.arc(e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, Math.max(size, 0.5), 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  // 再生动画：旋转的半圆弧 + 上浮“再生”，强化可回收物的环保价值
+  function drawRecycle(ctx, e) {
+    const p = e.t / e.life;
+    const cy = e.y - 42 * p;
+    ctx.globalAlpha = 1 - p;
+    ctx.strokeStyle = e.color;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(e.x, cy, 16, -Math.PI * 0.6 + p * Math.PI * 1.4, Math.PI * 0.6 + p * Math.PI * 1.4);
+    ctx.stroke();
+    ctx.fillStyle = e.color;
+    ctx.font = 'bold 13px ' + FONT;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('再生', e.x, cy);
   }
 })();

@@ -15,12 +15,21 @@ Game.input = {}; // 骨架占位：后续 Object.assign(Game.input, ...) 需要�
   }
 
   // 判断逻辑坐标落在哪个桶内（不命中返回 -1）
+  // 2026-11-30：触屏热区向桶上方与左右各扩一圈，重叠时取“离桶最近”的那个，防误触
   function hitBin(x, y) {
+    const padX = 18;
+    const padY = 28;
+    let best = -1;
+    let bestDist = Infinity;
     for (let i = 0; i < 4; i++) {
       const r = Game.render.binRect(i);
-      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return i;
+      const dx = Math.max(r.x - x, 0, x - (r.x + r.w));
+      const dy = Math.max(r.y - padY - y, 0, y - (r.y + r.h));
+      if (dx > padX || dy > padY) continue;
+      const dist = dx * dx + dy * dy;
+      if (dist < bestDist) { bestDist = dist; best = i; }
     }
-    return -1;
+    return best;
   }
 
   Object.assign(Game.input, {

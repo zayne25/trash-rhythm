@@ -4,6 +4,14 @@ window.Game = window.Game || {};
 
 Game.ui = {
   CAT_NAMES: ['可回收物', '有害垃圾', '厨余垃圾', '其他垃圾'], // 与 render.BIN_NAMES 一致
+  ACHIEVEMENTS: {
+    'perfect-s': '分类大师：S 评级',
+    'no-mistake': '零失误：单局无错无漏',
+    'combo-30': '连击达人：30 连击',
+    'wrong-trainer': '纠错能手：完成错题特训',
+    'endless-30': '耐力先锋：无尽 30 连击',
+    'five-runs': '环保常客：累计 5 局',
+  },
 
   // 初始化：绑定按钮（.level-card → Game.main.newRun、btn-resume/btn-quit/btn-retry/btn-back），
   //         刷新菜单最高分（.lv-best[data-best=i] ← Game.storage.get(i)，0 显示 '--'）
@@ -37,6 +45,11 @@ Game.ui = {
       this.syncSettingsUI();
     });
 
+    // ---- 关卡页扩展模式入口（无尽/每日/错题/对战/自定义/排行）----
+    document.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => this.handleMode(btn.dataset.mode));
+    });
+
     // ---- 关卡页 / 知识库页的返回按钮（data-back 指定目标页）----
     document.querySelectorAll('.btn-back').forEach((btn) => {
       btn.addEventListener('click', () => this.showScreen(btn.dataset.back));
@@ -67,6 +80,29 @@ Game.ui = {
       Game.storage.saveSettings({ volume: vol });
       this.applySettings();
     });
+    document.getElementById('set-theme').addEventListener('change', (e) => {
+      Game.storage.saveSettings({ theme: e.target.value });
+      this.applySettings();
+    });
+    document.getElementById('set-large-text').addEventListener('change', (e) => {
+      Game.storage.saveSettings({ largeText: e.target.checked });
+      this.applySettings();
+    });
+    document.getElementById('set-reduce-motion').addEventListener('change', (e) => {
+      Game.storage.saveSettings({ reduceMotion: e.target.checked });
+      this.applySettings();
+    });
+    document.getElementById('set-offset').addEventListener('input', (e) => {
+      const ms = Number(e.target.value);
+      document.getElementById('set-offset-val').textContent = ms + 'ms';
+      Game.storage.saveSettings({ offsetMs: ms });
+    });
+    document.getElementById('set-speed').addEventListener('change', (e) => {
+      Game.storage.saveSettings({ speed: Number(e.target.value) });
+    });
+    document.getElementById('set-voice').addEventListener('change', (e) => {
+      Game.storage.saveSettings({ voice: e.target.checked });
+    });
 
     // ---- 重置数据二次确认：第一击只展开确认条，确认才真正清空 ----
     document.getElementById('btn-reset').addEventListener('click', () => {
@@ -87,11 +123,40 @@ Game.ui = {
       tab.addEventListener('click', () => this.renderWiki(tab.dataset.tab));
     });
     document.getElementById('wiki-grid').addEventListener('click', (e) => {
+      if (e.target.closest('.clear-wrong')) {
+        Game.storage.clearWrongBook();
+        this.renderWiki('wrong');
+        return;
+      }
       const btn = e.target.closest('.fav-btn');
       if (!btn) return;
       Game.storage.toggleFav(btn.dataset.fav);
       this.renderWiki(this._wikiTab || 'all');
     });
+
+    // 学习报告复制按钮：结算卡片由 JS 渲染，用事件委托绑定一次即可
+    document.getElementById('screen-result').addEventListener('click', (e) => {
+      if (e.target.closest('#btn-copy-report')) this.copyLearningReport();
+      if (e.target.closest('#btn-duel-next')) this.startDuelNext();
+      if (e.target.closest('#btn-download-poster')) this.downloadPoster();
+    });
+
+    // 成就/排行弹窗工具
+    document.getElementById('btn-export-board').addEventListener('click', () => {
+      document.getElementById('board-io').value = Game.storage.exportLeaderboard();
+    });
+    document.getElementById('btn-import-board').addEventListener('click', () => {
+      const text = document.getElementById('board-io').value;
+      Game.storage.importLeaderboard(text);
+      this.renderBoard();
+    });
+    document.getElementById('btn-share-poster').addEventListener('click', () => {
+      this.renderShare(Game.state || { score: 0, counts: {} }, 'C', 0);
+      this.downloadPoster();
+    });
+
+    // 自定义关卡
+    document.getElementById('btn-custom-start').addEventListener('click', () => this.startCustomLevel());
 
     this.refreshBest();
     this.applySettings(); // 开机读取已保存的音效/BGM 设置
@@ -182,9 +247,11 @@ Game.ui = {
   },
 
   // 开局：切到 game 页，#hud-level = level.name，清空 HUD
-  startLevel(levelIdx) {
+  startLevel(levelIdx, level, opts) {
     this.showScreen('game');
-    document.getElementById('hud-level').textContent = Game.LEVELS[levelIdx].name;
+    const lv = level || Game.LEVELS[levelIdx] || Game.ENDLESS_LEVEL;
+    const player = opts && opts.player ? '玩家' + opts.player + ' · ' : '';
+    document.getElementById('hud-level').textContent = player + lv.name;
     document.getElementById('hud-score').textContent = '0';
     document.getElementById('hud-combo').textContent = '';
     document.getElementById('hud-lives').textContent = '';
@@ -206,6 +273,17 @@ Game.ui = {
       el.classList.add('go');
       this._rgT2 = setTimeout(() => el.classList.add('hidden'), 800);
     }, 1600);
+  },
+
+  // 关卡场景卡：用同一条非阻断横幅显示剧情/模式说明，3 秒自动收起
+  showStory(text) {
+    const el = document.getElementById('knowledge-ribbon');
+    if (!el || !text) return;
+    clearTimeout(this._knowledgeTimer);
+    el.innerHTML = '<b>场景</b> · ' + text;
+    el.classList.remove('hidden');
+    clearTimeout(this._storyTimer);
+    this._storyTimer = setTimeout(() => el.classList.add('hidden'), 3000);
   },
 
   // 每帧刷新：#hud-score / #hud-combo（≥2 连击显示 "N 连击 ×倍率"）/
@@ -248,17 +326,121 @@ Game.ui = {
     }
   },
 
-  // 分类错误弹窗（wrongBin 时由 main.onJudge 调用）：
-  //   "<名字> 属于 <分类名(cat-N 着色)>" + "<tip>"，2.4 秒后自动隐藏（注意 clearTimeout 防叠加）
+  // 语音播报（可选）：用浏览器原生 speechSynthesis 读垃圾名与分类，不引入外部音频
+  speakTrash(trash) {
+    if (!trash || !('speechSynthesis' in window)) return;
+    try {
+      const u = new SpeechSynthesisUtterance(trash.name + '，' + this.CAT_NAMES[trash.bin]);
+      u.lang = 'zh-CN';
+      u.rate = 1.05;
+      u.volume = 0.7;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    } catch (e) { /* 部分浏览器不支持语音时静默降级 */ }
+  },
+
+  // 关卡页扩展模式入口：无尽/每日/错题/对战/自定义/排行
+  handleMode(mode) {
+    if (mode === 'endless') {
+      Game.main.newRun(Game.ENDLESS_LEVEL, { mode: 'endless', levelKey: 0 });
+    } else if (mode === 'daily') {
+      Game.main.newRun(Game.DAILY_LEVEL, {
+        mode: 'daily', seed: Game.chart.seedForDate(), levelKey: 0,
+      });
+    } else if (mode === 'training') {
+      const wrong = Game.storage.wrongBookList();
+      if (!wrong.length) {
+        window.alert('还没有错题记录，先玩一局再来特训吧！');
+        return;
+      }
+      Game.main.newRun(Game.LEVELS[0], {
+        mode: 'training', levelKey: 0, count: Math.min(18, wrong.length),
+      });
+    } else if (mode === 'duel') {
+      this.startDuel();
+    } else if (mode === 'custom') {
+      this.openModal('modal-custom');
+    } else if (mode === 'board') {
+      this.openModal('modal-board');
+      this.renderBoard();
+    }
+  },
+
+  // 本地双人对战（接力）：两人玩同一随机种子，比分数，无需联网或分屏
+  startDuel() {
+    this._duel = { seed: 'duel-' + Math.floor(Math.random() * 1000000000), scores: [] };
+    Game.main.newRun(Game.LEVELS[0], {
+      mode: 'duel', duel: this._duel, player: 1, seed: this._duel.seed, levelKey: 0,
+    });
+  },
+
+  // 玩家 1 结算后，玩家 2 用同一份谱面接力
+  startDuelNext() {
+    if (!this._duel) return;
+    Game.main.newRun(Game.LEVELS[0], {
+      mode: 'duel', duel: this._duel, player: 2, seed: this._duel.seed, levelKey: 0,
+    });
+  },
+
+  // 读取自定义表单并开局
+  startCustomLevel() {
+    const q = (id) => document.getElementById(id);
+    const diff = Number(q('custom-diff').value);
+    let pool = Game.TRASH.filter((t) => t.diff <= diff);
+    if (q('custom-tricky').checked) pool = pool.filter((t) => t.isTricky);
+    if (pool.length < 4) {
+      window.alert('这个池子太小了，请放宽难度或取消“只用易错垃圾”。');
+      return;
+    }
+    const level = {
+      name: q('custom-name').value || '我的分类课',
+      bpm: Math.max(80, Math.min(180, Number(q('custom-bpm').value) || 120)),
+      speed: Math.max(100, Math.min(260, Number(q('custom-speed').value) || 170)),
+      duration: Math.max(30, Math.min(180, Number(q('custom-duration').value) || 60)),
+      step: 1,
+      count: Math.max(8, Math.min(80, Number(q('custom-count').value) || 24)),
+      minGap: 0.32,
+      diff: diff,
+      theme: 'sky',
+      story: '自定义课堂关卡：老师导入的参数已生效。',
+    };
+    Game.storage.saveCustomLevel(level);
+    this.closeModal('modal-custom');
+    Game.main.newRun(level, { mode: 'custom', pool: pool, levelKey: 0 });
+  },
+
+  // 成就与排行榜弹窗内容
+  renderBoard() {
+    const got = Game.storage.achievements();
+    document.getElementById('board-achievements').innerHTML = got.length
+      ? got.map((id) => '<span>' + (this.ACHIEVEMENTS[id] || id) + '</span>').join('')
+      : '<span>还没有成就，先玩一局吧！</span>';
+    const list = Game.storage.leaderboard();
+    document.getElementById('board-list').innerHTML = list.length
+      ? list.map((e, i) => '<div><span>' + (i + 1) + '. ' + (e.name || '玩家') +
+          ' · ' + (e.level || e.mode || '关卡') + '</span><b>' + (e.score || 0) + '</b></div>').join('')
+      : '<div>暂无成绩，快去刷新纪录！</div>';
+  },
+
+  // 兼容旧契约的 popup：改为调用非阻断知识横幅，不再使用遮挡画布的居中弹窗
   popup(note, result) {
-    const el = document.getElementById('popup');
-    const t = note.trash;
+    this.showKnowledgeTip(note, result);
+  },
+
+  // 非阻断知识横幅（丙 2026-11-30）：答错/漏接后 1.8 秒轻提示，pointer-events:none 不挡下落物
+  showKnowledgeTip(note, result) {
+    const el = document.getElementById('knowledge-ribbon');
+    if (!el || !note || !note.trash) return;
+    const trash = note.trash;
+    const label = result === 'miss' ? '漏接' : '选错';
     el.innerHTML =
-      '<b>' + t.name + '</b> 属于 <span class="cat-' + note.bin + '">' +
-      this.CAT_NAMES[note.bin] + '</span><br>' + t.tip;
+      '<b>' + label + '</b> · ' + trash.name + ' → ' +
+      '<span class="cat-' + note.bin + '">' + this.CAT_NAMES[note.bin] + '</span>' +
+      '<span class="kr-reason">' + (trash.reason || trash.tip) + '</span>';
     el.classList.remove('hidden');
-    clearTimeout(this._popupTimer);
-    this._popupTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    clearTimeout(this._storyTimer);
+    clearTimeout(this._knowledgeTimer);
+    this._knowledgeTimer = setTimeout(() => el.classList.add('hidden'), 1800);
   },
 
   showPause(show) {
@@ -398,7 +580,215 @@ Game.ui = {
       + (missed.length ? '<h4 class="m-sub m-sub-miss">⏱ 漏接 · 没来得及处理</h4>' + missed.map(card).join('') : '')
       : '';
 
+    // 学习档案（丙 2026-11-30）：评级取历史最好、连击取最大、错题按 id 累计
+    Game.storage.recordRun(st.levelIdx, {
+      grade: grade,
+      maxCombo: st.maxCombo || 0,
+      perfect: c.perfect || 0,
+      mistakes: st.mistakes || [],
+    });
+
+    // 本地双人对战：玩家 1 完成后先显示接力页，玩家 2 用同一挑战码开局
+    if (st.mode === 'duel' && st.duel) {
+      st.duel.scores.push({
+        player: st.learner || 1,
+        score: st.score || 0,
+        acc: Math.round(acc * 100),
+        grade: grade,
+        combo: st.maxCombo || 0,
+      });
+      if (st.duel.scores.length === 1) {
+        this.showDuelInterim(st.duel);
+        return;
+      }
+    }
+
+    this.checkAchievements(st, grade, acc);
+    Game.storage.addLeaderboard({
+      name: st.mode === 'duel' ? '玩家' + (st.learner || 1) : '玩家',
+      mode: st.mode || 'story',
+      level: st.level && st.level.name ? st.level.name : '关卡',
+      score: st.score || 0,
+      acc: Math.round(acc * 100),
+      grade: grade,
+      combo: st.maxCombo || 0,
+      seed: st.seed || '',
+    });
+
+    this.renderLearningReport(st, grade, acc);
+    if (st.mode === 'duel' && st.duel && st.duel.scores.length >= 2) {
+      this.appendDuelSummary(st.duel);
+    }
+    this.renderShare(st, grade, acc);
     this.showScreen('result');
+  },
+
+  // 双人对战接力页：玩家 1 的成绩先留档，再交给玩家 2
+  showDuelInterim(duel) {
+    const report = document.getElementById('learning-report');
+    const share = document.getElementById('result-share');
+    const first = duel.scores[0];
+    report.innerHTML =
+      '<h3>👥 双人对战 · 玩家 1 完成</h3>' +
+      '<p>玩家1：' + first.score + ' 分 · ' + first.grade + ' · 准确率 ' + first.acc + '%</p>' +
+      '<p>玩家2 将使用同一份谱面（挑战码 ' + duel.seed + '）。</p>' +
+      '<button id="btn-duel-next" class="btn-plain">玩家 2 开始</button>';
+    report.classList.remove('hidden');
+    share.classList.add('hidden');
+    document.getElementById('result-title').textContent = '等待玩家 2';
+    this.showScreen('result');
+  },
+
+  // 双人对战最终页：把两人成绩并排显示
+  appendDuelSummary(duel) {
+    const report = document.getElementById('learning-report');
+    const [a, b] = duel.scores;
+    const winner = a.score === b.score ? '平局' : (a.score > b.score ? '玩家1 获胜' : '玩家2 获胜');
+    report.innerHTML =
+      '<h3>👥 双人对战结果：' + winner + '</h3>' +
+      '<p>玩家1：' + a.score + ' 分 · ' + a.grade + ' · ' + a.acc + '% ｜ 玩家2：' +
+      b.score + ' 分 · ' + b.grade + ' · ' + b.acc + '%</p>' +
+      '<p>挑战码：' + duel.seed + '（可发给朋友玩同一份谱面）</p>' + report.innerHTML;
+  },
+
+  // 根据结算数据解锁成就
+  checkAchievements(st, grade, acc) {
+    const unlock = (id) => Game.storage.unlockAchievement(id);
+    if (grade === 'S') unlock('perfect-s');
+    if ((st.mistakes || []).length === 0) unlock('no-mistake');
+    if ((st.maxCombo || 0) >= 30) unlock('combo-30');
+    if (st.mode === 'training') unlock('wrong-trainer');
+    if (st.mode === 'endless' && (st.judged || 0) >= 30) unlock('endless-30');
+    if ((Game.storage.profile().totalRuns || 0) >= 5) unlock('five-runs');
+  },
+
+  // 结算学习报告：四类正确率 + 高频错题 Top5 + 一键复制文本，面向课堂作业/复盘
+  renderLearningReport(st, grade, acc) {
+    const el = document.getElementById('learning-report');
+    if (!el) return;
+    const results = ['perfect', 'good', 'bad'];
+    const rows = [0, 1, 2, 3].map((bin) => {
+      const list = (st.notes || []).filter((n) => n.bin === bin && n.result);
+      const ok = list.filter((n) => results.indexOf(n.result) !== -1).length;
+      const rate = list.length ? ok / list.length : 0;
+      return { bin: bin, total: list.length, ok: ok, rate: rate };
+    });
+    const tally = {};
+    (st.mistakes || []).forEach((m) => {
+      const k = m.id || m.name;
+      if (!k) return;
+      const item = tally[k] || { name: m.name, bin: m.bin, tip: m.tip, count: 0 };
+      item.count += 1;
+      tally[k] = item;
+    });
+    const top = Object.keys(tally).map((k) => tally[k])
+      .sort((a, b) => b.count - a.count).slice(0, 5);
+    const profile = Game.storage.profile();
+    const badges = [];
+    if (profile.totalRuns >= 1) badges.push('环保萌新');
+    if (grade === 'S' && (st.mistakes || []).length === 0) badges.push('零失误大师');
+    if ((st.maxCombo || 0) >= 30 || profile.maxCombo >= 30) badges.push('连击达人');
+    if (Object.keys(profile.wrongBook || {}).length > 0) badges.push('纠错练习生');
+
+    const bar = (r) =>
+      '<div class="report-row"><span class="report-cat cat-' + r.bin + '">' +
+      this.CAT_NAMES[r.bin] + '</span>' +
+      '<span class="report-track"><i style="width:' + (r.rate * 100).toFixed(0) + '%"></i></span>' +
+      '<b>' + (r.total ? Math.round(r.rate * 100) + '%' : '--') + '</b></div>';
+    const wrong = top.length
+      ? top.map((m) => '<li><b>' + m.name + '</b> ×' + m.count +
+          ' · 应投 ' + this.CAT_NAMES[m.bin] + '</li>').join('')
+      : '<li>本局没有错题，保持得很好！</li>';
+
+    this._reportText =
+      '垃圾分类大作战 · 学习报告\n' +
+      '评级：' + grade + ' · 准确率：' + Math.round(acc * 100) + '%\n' +
+      '最大连击：' + (st.maxCombo || 0) + '\n' +
+      '四类正确率：' + rows.map((r) => this.CAT_NAMES[r.bin] + ' ' +
+        (r.total ? Math.round(r.rate * 100) + '%' : '--')).join(' / ') + '\n' +
+      '高频错题：' + (top.length ? top.map((m) => m.name + '×' + m.count).join('、') : '无');
+
+    el.innerHTML =
+      '<h3>学习报告</h3>' +
+      '<div class="report-badges">' + badges.map((b) => '<span>' + b + '</span>').join('') + '</div>' +
+      '<div class="report-grid">' + rows.map(bar).join('') + '</div>' +
+      '<h4>高频错题 Top 5</h4><ul class="report-wrong">' + wrong + '</ul>' +
+      '<button id="btn-copy-report" class="btn-plain report-copy">复制学习报告</button>';
+    el.classList.remove('hidden');
+  },
+
+  // 复制学习报告：优先用 Clipboard API，file:// 或旧浏览器回退到隐藏 textarea
+  copyLearningReport() {
+    const text = this._reportText || '';
+    if (!text) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(() => this._fallbackCopy(text));
+    } else {
+      this._fallbackCopy(text);
+    }
+  },
+
+  // 复制回退方案：不引入任何第三方库
+  _fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) { /* 浏览器禁用剪贴板时静默 */ }
+    document.body.removeChild(ta);
+  },
+
+  // 成绩分享海报：Canvas 原生绘制，无第三方库；颜色全部取当前浅色主题变量
+  renderShare(st, grade, acc) {
+    const el = document.getElementById('result-share');
+    if (!el) return;
+    el.innerHTML = '<button id="btn-download-poster" class="btn-plain">下载分享海报</button>';
+    const cv = document.createElement('canvas');
+    cv.width = 600;
+    cv.height = 340;
+    const c = cv.getContext('2d');
+    const cs = getComputedStyle(document.documentElement);
+    const v = (name, fb) => cs.getPropertyValue(name).trim() || fb;
+    const bg = c.createLinearGradient(0, 0, 0, cv.height);
+    bg.addColorStop(0, v('--bg-1', '#f4f9ff'));
+    bg.addColorStop(1, v('--bg-2', '#dbeafe'));
+    c.fillStyle = bg;
+    c.fillRect(0, 0, cv.width, cv.height);
+    c.fillStyle = v('--panel', '#ffffff');
+    c.fillRect(30, 30, cv.width - 60, cv.height - 60);
+    c.strokeStyle = v('--accent-soft', '#bfdbfe');
+    c.lineWidth = 2;
+    c.strokeRect(30, 30, cv.width - 60, cv.height - 60);
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = v('--text', '#16324a');
+    c.font = 'bold 34px system-ui, "Microsoft YaHei", sans-serif';
+    c.fillText('垃圾分类大作战', cv.width / 2, 78);
+    c.fillStyle = v('--accent', '#2563eb');
+    c.font = 'bold 96px system-ui, sans-serif';
+    c.fillText(grade || 'C', cv.width / 2, 168);
+    c.fillStyle = v('--text', '#16324a');
+    c.font = '22px system-ui, "Microsoft YaHei", sans-serif';
+    c.fillText('得分 ' + (st.score || 0) + ' · 准确率 ' + Math.round(acc * 100) + '%', cv.width / 2, 232);
+    c.fillText('最大连击 ' + (st.maxCombo || 0) + ' · ' +
+      ((st.level && st.level.name) || '分类挑战'), cv.width / 2, 268);
+    c.fillStyle = v('--muted', '#647d92');
+    c.font = '16px system-ui, "Microsoft YaHei", sans-serif';
+    c.fillText('蓝白清爽 · 环保科普节奏游戏', cv.width / 2, 306);
+    el.appendChild(cv);
+    el.classList.remove('hidden');
+    this._posterCanvas = cv;
+  },
+
+  // 下载海报（dataURL，不上传任何数据）
+  downloadPoster() {
+    if (!this._posterCanvas) return;
+    const a = document.createElement('a');
+    a.download = '垃圾分类大作战-成绩海报.png';
+    a.href = this._posterCanvas.toDataURL('image/png');
+    a.click();
   },
 
   // ---- 设置弹窗开关 ----
@@ -422,6 +812,13 @@ Game.ui = {
     const pct = Math.round(cfg.volume * 100);
     document.getElementById('set-volume').value = pct;
     document.getElementById('set-volume-val').textContent = pct + '%';
+    document.getElementById('set-theme').value = cfg.theme;
+    document.getElementById('set-large-text').checked = cfg.largeText;
+    document.getElementById('set-reduce-motion').checked = cfg.reduceMotion;
+    document.getElementById('set-offset').value = cfg.offsetMs;
+    document.getElementById('set-offset-val').textContent = cfg.offsetMs + 'ms';
+    document.getElementById('set-speed').value = String(cfg.speed);
+    document.getElementById('set-voice').checked = cfg.voice;
   },
 
   // 应用设置到运行时：
@@ -430,46 +827,67 @@ Game.ui = {
   //   此处前向兼容：接口一到位立即生效，缺位时静默跳过不报错（值已持久化不丢）。
   applySettings() {
     const cfg = Game.storage.settings();
-    if (typeof Game.audio.setVolume === 'function') {
-      Game.audio.setVolume(cfg.bgm ? cfg.volume : 0);
-    }
+    // 浅色主题变体 / 大字体 / 低动效只改 UI，不影响判定与音频时钟
+    document.body.dataset.theme = cfg.theme;
+    document.body.classList.toggle('large-text', !!cfg.largeText);
+    document.body.classList.toggle('reduce-motion', !!cfg.reduceMotion);
+    // BGM/音效双通道独立控制（audio.js 已实现），判定偏移写入 state 由 judge 读取
+    if (typeof Game.audio.setVolume === 'function') Game.audio.setVolume(cfg.volume);
+    if (typeof Game.audio.setBgmEnabled === 'function') Game.audio.setBgmEnabled(cfg.bgm);
+    if (typeof Game.audio.setSfxEnabled === 'function') Game.audio.setSfxEnabled(cfg.sfx);
   },
 
-  // ---- 知识库渲染：tab = 'all'（全部垃圾）| 'fav'（我的收藏）----
-  // 卡片复用结算页错题卡结构（圆角/徽标/图标/tip），中性描边 + 分类色左色条
+  // ---- 知识库渲染：tab = 'all'（全部垃圾）| 'fav'（我的收藏）| 'wrong'（我的错题）----
+  // 卡片复用结算页错题卡结构；扩展字段 reason/handling/isTricky 由 data/trash.js 提供
   renderWiki(tab) {
     this._wikiTab = tab;
     document.querySelectorAll('.wiki-tab').forEach((el) => {
       el.classList.toggle('active', el.dataset.tab === tab);
     });
     const favs = Game.storage.favs();
-    const list = tab === 'fav'
-      ? Game.TRASH.filter((t) => favs.indexOf(t.id) !== -1)
-      : Game.TRASH;
+    let list = Game.TRASH;
+    let countText = '共 ' + Game.TRASH.length + ' 条 · 四类各 11 条 · 点 ♥ 收藏到"我的收藏"';
+    let emptyText = '暂无数据';
 
-    document.getElementById('wiki-count').textContent =
-      tab === 'fav'
-        ? '已收藏 ' + list.length + ' 条 · 在卡片右上角点 ♥ 收藏'
-        : '共 ' + list.length + ' 条 · 四类各 11 条 · 点 ♥ 收藏到"我的收藏"';
+    if (tab === 'fav') {
+      list = Game.TRASH.filter((t) => favs.indexOf(t.id) !== -1);
+      countText = '已收藏 ' + list.length + ' 条 · 在卡片右上角点 ♥ 收藏';
+      emptyText = '还没有收藏，去"全部垃圾"里点亮 ♥ 吧！';
+    } else if (tab === 'wrong') {
+      list = Game.storage.wrongBookList().map((w) => {
+        const base = Game.TRASH.filter((t) => t.id === w.id || t.name === w.name)[0];
+        return Object.assign({}, base || {
+          id: w.id, name: w.name, bin: w.bin, icon: w.icon,
+          tip: w.tip, reason: w.tip, handling: '', isTricky: true,
+        }, { wrongCount: w.count || 0 });
+      });
+      countText = '累计错题 ' + list.length + ' 种 · 按错误次数排序';
+      emptyText = '还没有错题记录，去玩一局吧！';
+    }
 
+    document.getElementById('wiki-count').textContent = countText;
     const grid = document.getElementById('wiki-grid');
     if (!list.length) {
-      grid.innerHTML =
-        '<p class="wiki-empty">' +
-        (tab === 'fav' ? '还没有收藏，去"全部垃圾"里点亮 ♥ 吧！' : '暂无数据') +
-        '</p>';
+      grid.innerHTML = '<p class="wiki-empty">' + emptyText + '</p>';
       return;
     }
-    grid.innerHTML = list.map((t) => {
+    const clearBtn = tab === 'wrong'
+      ? '<button class="btn-plain clear-wrong">全部掌握，清空错题</button>'
+      : '';
+    grid.innerHTML = clearBtn + list.map((t) => {
       const faved = favs.indexOf(t.id) !== -1;
       return '<div class="mistake-card wiki-card wk-' + t.bin + '">'
         + '<span class="m-badge bb-' + t.bin + '">' + this.CAT_NAMES[t.bin] + '</span>'
+        + (t.isTricky ? '<span class="m-badge tricky-badge">易错</span>' : '')
+        + (t.wrongCount ? '<span class="wrong-count">错 ' + t.wrongCount + ' 次</span>' : '')
         + '<span class="m-name">'
         + (t.icon ? '<img class="m-icon" src="' + t.icon + '" alt="">' : '')
         + t.name + '</span>'
         + '<button class="fav-btn' + (faved ? ' on' : '') + '" data-fav="' + t.id
         + '" aria-label="收藏">' + (faved ? '♥' : '♡') + '</button>'
         + '<div class="m-tip">' + t.tip + '</div>'
+        + '<div class="m-detail">原因：' + (t.reason || t.tip)
+        + '<br>处理：' + (t.handling || '按分类投入对应垃圾桶即可。') + '</div>'
         + '</div>';
     }).join('');
   },
