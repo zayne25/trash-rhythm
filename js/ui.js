@@ -1110,7 +1110,7 @@ Game.ui = {
       '<h4>高频错题 Top 5</h4><ul class="report-wrong">' + wrong + '</ul>' +
       '<div class="report-actions">' +
       '<button id="btn-copy-report" class="btn-plain report-copy">复制学习报告</button>' +
-      '<span class="report-action-hint">复制到班级群或作业</span></div>' +
+      '</div>' +
       '<textarea id="report-raw" class="report-fallback hidden" readonly aria-label="学习报告文本"></textarea>';
     const raw = document.getElementById('report-raw');
     if (raw) raw.value = this._reportText;
