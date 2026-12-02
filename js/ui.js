@@ -168,11 +168,15 @@ Game.ui = {
 
     // 学习报告复制按钮：结算卡片由 JS 渲染，用事件委托绑定一次即可
     document.getElementById('screen-result').addEventListener('click', (e) => {
-      if (e.target.closest('#btn-copy-report')) this.copyLearningReport();
+      if (e.target.closest('#btn-copy-report')) {
+        this.copyLearningReport(e.target.closest('#btn-copy-report'));
+      }
       if (e.target.closest('#btn-duel-next')) this.startDuelNext();
       if (e.target.closest('#btn-coop-next')) this.startCoopNext();
       if (e.target.closest('#btn-pk-again')) this.startPk(this._pkCode || '');
-      if (e.target.closest('#btn-download-poster')) this.downloadPoster();
+      if (e.target.closest('#btn-download-poster')) {
+        this.downloadPoster(e.target.closest('#btn-download-poster'));
+      }
     });
 
     // 成就/排行弹窗工具
@@ -184,9 +188,9 @@ Game.ui = {
       Game.storage.importLeaderboard(text);
       this.renderBoard();
     });
-    document.getElementById('btn-share-poster').addEventListener('click', () => {
+    document.getElementById('btn-share-poster').addEventListener('click', (e) => {
       this.renderShare(Game.state || { score: 0, counts: {} }, 'C', 0);
-      this.downloadPoster();
+      this.downloadPoster(e.currentTarget);
     });
     document.getElementById('btn-monthly-report').addEventListener('click', () => {
       document.getElementById('board-io').value = Game.storage.monthlyReport();
@@ -1009,10 +1013,8 @@ Game.ui = {
     });
   },
 
-  // 结算学习报告：四类正确率 + 高频错题 Top5 + 一键复制文本，面向课堂作业/复盘
-  renderLearningReport(st, grade, acc) {
-    const el = document.getElementById('learning-report');
-    if (!el) return;
+  // 结算报告数据：四类正确率、高频错题、成长等级与徽章；复制与海报共用同一份结果
+  reportData(st, grade, acc) {
     const results = ['perfect', 'good', 'bad'];
     const rows = [0, 1, 2, 3].map((bin) => {
       const list = (st.notes || []).filter((n) => n.bin === bin && n.result);
@@ -1038,6 +1040,32 @@ Game.ui = {
     if (grade === 'S' && (st.mistakes || []).length === 0) badges.push('零失误大师');
     if ((st.maxCombo || 0) >= 30 || profile.maxCombo >= 30) badges.push('连击达人');
     if (Object.keys(profile.wrongBook || {}).length > 0) badges.push('纠错练习生');
+    return { rows: rows, top: top, lv: lv, badges: badges };
+  },
+
+  // 结算学习报告：四类正确率 + 高频错题 Top5 + 一键复制文本，面向课堂作业/复盘
+  renderLearningReport(st, grade, acc) {
+    const el = document.getElementById('learning-report');
+    if (!el) return;
+    const data = this.reportData(st, grade, acc);
+    const rows = data.rows;
+    const top = data.top;
+    const lv = data.lv;
+    const badges = data.badges;
+    const modes = {
+      story: '主线关卡', endless: '无尽生存', daily: '每日挑战', weekly: '每周挑战',
+      training: '错题特训', demo: '演示模式', duel: '双人对战', coop: '四人合作',
+      pk: '异步 PK', custom: '自定义关卡'
+    };
+    const mode = modes[st.mode] || st.mode || '主线关卡';
+    const levelName = (st.level && st.level.name) || '分类挑战';
+    const counts = st.counts || {};
+    const now = new Date();
+    const stamp = now.getFullYear() + '-' +
+      String(now.getMonth() + 1).padStart(2, '0') + '-' +
+      String(now.getDate()).padStart(2, '0') + ' ' +
+      String(now.getHours()).padStart(2, '0') + ':' +
+      String(now.getMinutes()).padStart(2, '0');
 
     const bar = (r) =>
       '<div class="report-row"><span class="report-cat cat-' + r.bin + '">' +
@@ -1046,49 +1074,103 @@ Game.ui = {
       '<b>' + (r.total ? Math.round(r.rate * 100) + '%' : '--') + '</b></div>';
     const wrong = top.length
       ? top.map((m) => '<li><b>' + m.name + '</b> ×' + m.count +
-          ' · 应投 ' + this.CAT_NAMES[m.bin] + '</li>').join('')
+          ' · 应投 ' + this.CAT_NAMES[m.bin] +
+          (m.tip ? '<small>' + m.tip + '</small>' : '') + '</li>').join('')
       : '<li>本局没有错题，保持得很好！</li>';
+    const wrongText = top.length
+      ? top.map((m, i) => (i + 1) + '. ' + m.name + '×' + m.count +
+          '（' + this.CAT_NAMES[m.bin] + (m.tip ? '：' + m.tip : '') + '）').join('\n  ')
+      : '无';
 
     this._reportText =
       '垃圾分类大作战 · 学习报告\n' +
-      '评级：' + grade + ' · 准确率：' + Math.round(acc * 100) + '%\n' +
-      '最大连击：' + (st.maxCombo || 0) + ' · 成长等级 Lv.' + lv.level + '\n' +
+      '时间：' + stamp + '\n' +
+      '模式 / 关卡：' + mode + ' · ' + levelName + '\n' +
+      '得分：' + (st.score || 0) + ' · 评级：' + grade +
+        ' · 准确率：' + Math.round(acc * 100) + '%\n' +
+      '用时：' + this.fmtTime(st.elapsed || 0) +
+        ' · 最大连击：' + (st.maxCombo || 0) + '\n' +
+      '判定统计：完美 ' + (counts.perfect || 0) + ' · 良好 ' + (counts.good || 0) +
+        ' · 勉强 ' + (counts.bad || 0) + ' · 漏接 ' + (counts.miss || 0) +
+        ' · 投错 ' + (counts.wrongBin || 0) + '\n' +
+      '成长等级：Lv.' + lv.level + ' · ' + lv.current + '/' + lv.need +
+        ' XP（' + lv.percent + '%）\n' +
       '四类正确率：' + rows.map((r) => this.CAT_NAMES[r.bin] + ' ' +
         (r.total ? Math.round(r.rate * 100) + '%' : '--')).join(' / ') + '\n' +
-      '高频错题：' + (top.length ? top.map((m) => m.name + '×' + m.count).join('、') : '无');
+      '本局徽章：' + (badges.length ? badges.join('、') : '暂无') + '\n' +
+      '高频错题：\n  ' + wrongText;
 
     el.innerHTML =
       '<h3>学习报告</h3>' +
+      '<p class="report-level">' + mode + ' · ' + levelName + ' · ' + stamp + '</p>' +
       '<p class="report-level">成长等级 Lv.' + lv.level + ' · '
       + lv.current + '/' + lv.need + ' XP（' + lv.percent + '%）</p>' +
       '<div class="report-badges">' + badges.map((b) => '<span>' + b + '</span>').join('') + '</div>' +
       '<div class="report-grid">' + rows.map(bar).join('') + '</div>' +
       '<h4>高频错题 Top 5</h4><ul class="report-wrong">' + wrong + '</ul>' +
-      '<button id="btn-copy-report" class="btn-plain report-copy">复制学习报告</button>';
+      '<button id="btn-copy-report" class="btn-plain report-copy">复制学习报告</button>' +
+      '<textarea id="report-raw" class="report-fallback hidden" readonly aria-label="学习报告文本"></textarea>';
+    const raw = document.getElementById('report-raw');
+    if (raw) raw.value = this._reportText;
     el.classList.remove('hidden');
   },
 
-  // 复制学习报告：优先用 Clipboard API，file:// 或旧浏览器回退到隐藏 textarea
-  copyLearningReport() {
+  // 复制学习报告：优先 Clipboard API，失败回退；按钮即时反馈，彻底失败时露出可手动复制文本框
+  async copyLearningReport(btn) {
     const text = this._reportText || '';
-    if (!text) return;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).catch(() => this._fallbackCopy(text));
-    } else {
-      this._fallbackCopy(text);
+    const target = btn || document.getElementById('btn-copy-report');
+    if (!text || !target) return;
+    let ok = false;
+    if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext !== false) {
+      try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { ok = false; }
     }
+    if (!ok) ok = this._fallbackCopy(text);
+    this._flashButton(target, ok, '✓ 已复制学习报告', '复制失败，请手动复制');
+    if (!ok) this._showReportFallback();
   },
 
-  // 复制回退方案：不引入任何第三方库
+  // 复制回退方案：不引入任何第三方库；返回是否成功，供按钮反馈使用
   _fallbackCopy(text) {
     const ta = document.createElement('textarea');
     ta.value = text;
+    ta.setAttribute('readonly', '');
     ta.style.position = 'fixed';
+    ta.style.left = '0';
+    ta.style.top = '0';
+    ta.style.zIndex = '-1';
     ta.style.opacity = '0';
     document.body.appendChild(ta);
+    ta.focus();
     ta.select();
-    try { document.execCommand('copy'); } catch (e) { /* 浏览器禁用剪贴板时静默 */ }
+    if (ta.setSelectionRange) ta.setSelectionRange(0, ta.value.length);
+    let ok = false;
+    try { ok = !!document.execCommand('copy'); } catch (e) { ok = false; }
     document.body.removeChild(ta);
+    return ok;
+  },
+
+  // 剪贴板彻底不可用时，展开只读文本框让玩家长按/选中复制
+  _showReportFallback() {
+    const raw = document.getElementById('report-raw');
+    if (!raw) return;
+    raw.classList.remove('hidden');
+    raw.focus();
+    raw.select();
+  },
+
+  // 按钮短反馈：成功/失败文案 1.8 秒后还原，不弹阻断式 alert
+  _flashButton(btn, ok, okText, failText) {
+    if (!btn) return;
+    const label = btn.dataset.label || btn.textContent;
+    btn.dataset.label = label;
+    btn.textContent = ok ? okText : failText;
+    btn.classList.toggle('action-ok', ok);
+    btn.classList.toggle('action-fail', !ok);
+    clearTimeout(btn._flashTimer);
+    btn._flashTimer = setTimeout(() => {
+      btn.textContent = label;
+      btn.classList.remove('action-ok', 'action-fail');
+    }, 1800);
   },
 
   // 成绩分享海报：Canvas 原生绘制，无第三方库；颜色全部取当前浅色主题变量
@@ -1096,61 +1178,157 @@ Game.ui = {
     const el = document.getElementById('result-share');
     if (!el) return;
     const shareCode = (st.pk && st.pk.code) || '';
-    el.innerHTML = '<button id="btn-download-poster" class="btn-plain">'
-      + (shareCode ? '下载海报（含挑战码）' : '下载分享海报') + '</button>';
+    const data = this.reportData(st, grade, acc);
+    const modes = {
+      story: '主线关卡', endless: '无尽生存', daily: '每日挑战', weekly: '每周挑战',
+      training: '错题特训', demo: '演示模式', duel: '双人对战', coop: '四人合作',
+      pk: '异步 PK', custom: '自定义关卡'
+    };
+    const mode = modes[st.mode] || st.mode || '主线关卡';
+    const levelName = (st.level && st.level.name) || '分类挑战';
+    const counts = st.counts || {};
+    const now = new Date();
+    const stamp = now.getFullYear() + '-' +
+      String(now.getMonth() + 1).padStart(2, '0') + '-' +
+      String(now.getDate()).padStart(2, '0');
+    el.innerHTML =
+      '<div class="poster-actions">' +
+      '<button id="btn-download-poster" class="btn-plain">'
+      + (shareCode ? '下载海报（含挑战码）' : '下载分享海报') + '</button>' +
+      '<span class="poster-hint">PNG 在本地生成，不上传成绩</span></div>';
+
     const cv = document.createElement('canvas');
     cv.width = 600;
-    cv.height = shareCode ? 370 : 340;
+    cv.height = shareCode ? 500 : 470;
     const c = cv.getContext('2d');
     const cs = getComputedStyle(document.documentElement);
     const v = (name, fb) => cs.getPropertyValue(name).trim() || fb;
+    const text = v('--text', '#16324a');
+    const muted = v('--muted', '#647d92');
+    const accent = v('--accent', '#2563eb');
+    const panel = v('--panel', '#ffffff');
+    const soft = v('--accent-soft', '#bfdbfe');
+
+    const rounded = (x, y2, w, h, r, fill, stroke) => {
+      c.beginPath();
+      c.moveTo(x + r, y2);
+      c.lineTo(x + w - r, y2);
+      c.quadraticCurveTo(x + w, y2, x + w, y2 + r);
+      c.lineTo(x + w, y2 + h - r);
+      c.quadraticCurveTo(x + w, y2 + h, x + w - r, y2 + h);
+      c.lineTo(x + r, y2 + h);
+      c.quadraticCurveTo(x, y2 + h, x, y2 + h - r);
+      c.lineTo(x, y2 + r);
+      c.quadraticCurveTo(x, y2, x + r, y2);
+      c.closePath();
+      if (fill) { c.fillStyle = fill; c.fill(); }
+      if (stroke) { c.strokeStyle = stroke; c.lineWidth = 2; c.stroke(); }
+    };
+    const line = (value, y2, font, color, align) => {
+      c.font = font;
+      c.fillStyle = color;
+      c.textAlign = align || 'center';
+      c.fillText(value, cv.width / 2, y2);
+    };
+    const fit = (value, max) => {
+      const s = String(value || '');
+      return c.measureText(s).width <= max ? s : s.slice(0, Math.max(0, s.length - 1)) + '…';
+    };
+
     const bg = c.createLinearGradient(0, 0, 0, cv.height);
     bg.addColorStop(0, v('--bg-1', '#f4f9ff'));
     bg.addColorStop(1, v('--bg-2', '#dbeafe'));
     c.fillStyle = bg;
     c.fillRect(0, 0, cv.width, cv.height);
-    c.fillStyle = v('--panel', '#ffffff');
-    c.fillRect(30, 30, cv.width - 60, cv.height - 60);
-    c.strokeStyle = v('--accent-soft', '#bfdbfe');
-    c.lineWidth = 2;
-    c.strokeRect(30, 30, cv.width - 60, cv.height - 60);
-    c.textAlign = 'center';
+    rounded(28, 28, cv.width - 56, cv.height - 56, 18, panel, soft);
+
     c.textBaseline = 'middle';
-    c.fillStyle = v('--text', '#16324a');
-    c.font = 'bold 34px system-ui, "Microsoft YaHei", sans-serif';
-    c.fillText('垃圾分类大作战', cv.width / 2, 78);
-    c.fillStyle = v('--accent', '#2563eb');
-    c.font = 'bold 96px system-ui, sans-serif';
-    c.fillText(grade || 'C', cv.width / 2, 168);
-    c.fillStyle = v('--text', '#16324a');
-    c.font = '22px system-ui, "Microsoft YaHei", sans-serif';
-    c.fillText('得分 ' + (st.score || 0) + ' · 准确率 ' + Math.round(acc * 100) + '%', cv.width / 2, 232);
-    c.fillText('最大连击 ' + (st.maxCombo || 0) + ' · ' +
-      ((st.level && st.level.name) || '分类挑战'), cv.width / 2, 268);
-    c.fillStyle = v('--muted', '#647d92');
-    c.font = '16px system-ui, "Microsoft YaHei", sans-serif';
+    line('垃圾分类大作战', 72, 'bold 30px system-ui, "Microsoft YaHei", sans-serif', text);
+    line(fit(mode + ' · ' + levelName + ' · ' + stamp, 480),
+      104, '15px system-ui, "Microsoft YaHei", sans-serif', muted);
+    line(grade || 'C', 166, 'bold 86px system-ui, sans-serif', accent);
+    line('得分 ' + (st.score || 0) + ' · 准确率 ' + Math.round(acc * 100) + '%',
+      218, 'bold 22px system-ui, "Microsoft YaHei", sans-serif', text);
+    line('最大连击 ' + (st.maxCombo || 0) + ' · 用时 ' + this.fmtTime(st.elapsed || 0) +
+      ' · 完美 ' + (counts.perfect || 0), 246,
+      '15px system-ui, "Microsoft YaHei", sans-serif', muted);
+
+    c.textAlign = 'left';
+    data.rows.forEach((r, i) => {
+      const y2 = 286 + i * 28;
+      c.font = '14px system-ui, "Microsoft YaHei", sans-serif';
+      c.fillStyle = v('--bin-' + r.bin, accent);
+      c.fillText(this.CAT_NAMES[r.bin], 70, y2);
+      rounded(150, y2 - 5, 330, 10, 5, v('--panel-2', '#eef4fb'));
+      if (r.total) rounded(150, y2 - 5, Math.max(6, r.rate * 330), 10, 5, v('--accent-2', '#60a5fa'));
+      c.font = 'bold 13px system-ui, sans-serif';
+      c.fillStyle = text;
+      c.textAlign = 'right';
+      c.fillText(r.total ? Math.round(r.rate * 100) + '%' : '--', 525, y2);
+      c.textAlign = 'left';
+    });
+
+    c.textAlign = 'center';
+    const firstWrong = data.top[0];
+    line(firstWrong ? '高频错题：' + fit(firstWrong.name + '×' + firstWrong.count, 360) : '高频错题：本局没有错题',
+      398, '15px system-ui, "Microsoft YaHei", sans-serif', text);
     if (shareCode) {
-      c.fillStyle = v('--accent', '#2563eb');
-      c.font = 'bold 18px system-ui, "Microsoft YaHei", sans-serif';
-      c.fillText('挑战码 ' + shareCode, cv.width / 2, 296);
-      c.fillStyle = v('--muted', '#647d92');
-      c.font = '16px system-ui, "Microsoft YaHei", sans-serif';
-      c.fillText('蓝白清爽 · 输入挑战码即可同谱 PK', cv.width / 2, 334);
+      rounded(120, 420, 360, 32, 16, soft);
+      line('挑战码 ' + shareCode, 436, 'bold 17px system-ui, "Microsoft YaHei", sans-serif', accent);
+      line('蓝白清爽 · 输入挑战码即可同谱 PK', 462, '14px system-ui, "Microsoft YaHei", sans-serif', muted);
     } else {
-      c.fillText('蓝白清爽 · 环保科普节奏游戏', cv.width / 2, 306);
+      line('蓝白清爽 · 环保科普节奏游戏', 428, '14px system-ui, "Microsoft YaHei", sans-serif', muted);
     }
+
     el.appendChild(cv);
     el.classList.remove('hidden');
     this._posterCanvas = cv;
+    this._posterMeta = { grade: grade || 'C', levelName: levelName, stamp: stamp };
   },
 
-  // 下载海报（dataURL，不上传任何数据）
-  downloadPoster() {
-    if (!this._posterCanvas) return;
+  // 下载海报：优先 Blob URL，旧浏览器回退 dataURL；全程不上传任何数据
+  _posterFileName() {
+    const meta = this._posterMeta || {};
+    const safe = (s) => String(s || '').replace(/[\\/:*?"<>|]/g, '').slice(0, 20);
+    return '垃圾分类大作战-' + safe(meta.levelName || '分类挑战') + '-' +
+      (meta.grade || 'C') + '-' + safe(meta.stamp || '') + '.png';
+  },
+
+  _triggerDownload(url, filename) {
     const a = document.createElement('a');
-    a.download = '垃圾分类大作战-成绩海报.png';
-    a.href = this._posterCanvas.toDataURL('image/png');
+    a.href = url;
+    a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
     a.click();
+    document.body.removeChild(a);
+  },
+
+  downloadPoster(btn) {
+    const target = btn || document.getElementById('btn-download-poster');
+    const cv = this._posterCanvas;
+    if (!cv) {
+      this._flashButton(target, false, '', '尚未生成海报');
+      return;
+    }
+    const name = this._posterFileName();
+    const finish = (ok) => this._flashButton(target, ok, '✓ 已下载海报', '下载失败，请长按海报保存');
+    try {
+      if (typeof cv.toBlob === 'function') {
+        cv.toBlob((blob) => {
+          if (!blob) { finish(false); return; }
+          const url = URL.createObjectURL(blob);
+          this._triggerDownload(url, name);
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          finish(true);
+        }, 'image/png');
+      } else {
+        this._triggerDownload(cv.toDataURL('image/png'), name);
+        finish(true);
+      }
+    } catch (e) {
+      finish(false);
+    }
   },
 
   // ---- 设置弹窗开关 ----

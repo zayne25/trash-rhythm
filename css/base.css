@@ -584,7 +584,24 @@ kbd {
   margin: 0 0 10px; padding-left: 20px;
   color: var(--muted); font-size: calc(var(--report-fs-sm) * var(--font-scale));
 }
+.report-wrong small {
+  display: block; margin-top: 2px;
+  color: var(--muted); font-size: calc(var(--report-fs-sm) * var(--font-scale));
+}
 .report-copy { display: block; margin: 0 auto; }
+.report-fallback {
+  width: 100%; min-height: 120px; margin-top: 8px;
+  padding: 8px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--panel-2); color: var(--text); font-family: inherit;
+  font-size: calc(var(--report-fs-sm) * var(--font-scale));
+  line-height: 1.6; resize: vertical;
+}
+.btn-plain.action-ok {
+  border-color: var(--accent); color: var(--accent); background: var(--panel-2);
+}
+.btn-plain.action-fail {
+  border-color: var(--danger); color: var(--danger); background: var(--panel-2);
+}
 
 /* 遮罩面板（暂停 / 结算） */
 .overlay {
@@ -1424,6 +1441,12 @@ kbd {
 .custom-form .home-btn { width: 100%; margin-top: 10px; }
 
 .result-share { margin-top: 12px; text-align: center; }
+.poster-actions {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px;
+}
+.poster-hint {
+  color: var(--muted); font-size: calc(var(--report-fs-sm) * var(--font-scale));
+}
 .result-share canvas {
   max-width: 100%; height: auto; border-radius: 12px;
   border: 1px solid var(--line); margin-top: 8px;
