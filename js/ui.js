@@ -1108,7 +1108,9 @@ Game.ui = {
       '<div class="report-badges">' + badges.map((b) => '<span>' + b + '</span>').join('') + '</div>' +
       '<div class="report-grid">' + rows.map(bar).join('') + '</div>' +
       '<h4>高频错题 Top 5</h4><ul class="report-wrong">' + wrong + '</ul>' +
+      '<div class="report-actions">' +
       '<button id="btn-copy-report" class="btn-plain report-copy">复制学习报告</button>' +
+      '<span class="report-action-hint">复制到班级群或作业</span></div>' +
       '<textarea id="report-raw" class="report-fallback hidden" readonly aria-label="学习报告文本"></textarea>';
     const raw = document.getElementById('report-raw');
     if (raw) raw.value = this._reportText;
@@ -1195,11 +1197,11 @@ Game.ui = {
       '<div class="poster-actions">' +
       '<button id="btn-download-poster" class="btn-plain">'
       + (shareCode ? '下载海报（含挑战码）' : '下载分享海报') + '</button>' +
-      '<span class="poster-hint">PNG 在本地生成，不上传成绩</span></div>';
+      '<span class="poster-hint">PNG 本地生成 · 不上传成绩</span></div>';
 
     const cv = document.createElement('canvas');
     cv.width = 600;
-    cv.height = shareCode ? 500 : 470;
+    cv.height = shareCode ? 470 : 430;
     const c = cv.getContext('2d');
     const cs = getComputedStyle(document.documentElement);
     const v = (name, fb) => cs.getPropertyValue(name).trim() || fb;
@@ -1209,7 +1211,7 @@ Game.ui = {
     const panel = v('--panel', '#ffffff');
     const soft = v('--accent-soft', '#bfdbfe');
 
-    const rounded = (x, y2, w, h, r, fill, stroke) => {
+    const rounded = (x, y2, w, h, r, fill) => {
       c.beginPath();
       c.moveTo(x + r, y2);
       c.lineTo(x + w - r, y2);
@@ -1221,8 +1223,8 @@ Game.ui = {
       c.lineTo(x, y2 + r);
       c.quadraticCurveTo(x, y2, x + r, y2);
       c.closePath();
-      if (fill) { c.fillStyle = fill; c.fill(); }
-      if (stroke) { c.strokeStyle = stroke; c.lineWidth = 2; c.stroke(); }
+      c.fillStyle = fill;
+      c.fill();
     };
     const line = (value, y2, font, color, align) => {
       c.font = font;
@@ -1234,50 +1236,59 @@ Game.ui = {
       const s = String(value || '');
       return c.measureText(s).width <= max ? s : s.slice(0, Math.max(0, s.length - 1)) + '…';
     };
+    const divider = (y2) => {
+      c.strokeStyle = soft;
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(48, y2);
+      c.lineTo(552, y2);
+      c.stroke();
+    };
 
-    const bg = c.createLinearGradient(0, 0, 0, cv.height);
-    bg.addColorStop(0, v('--bg-1', '#f4f9ff'));
-    bg.addColorStop(1, v('--bg-2', '#dbeafe'));
-    c.fillStyle = bg;
+    c.fillStyle = panel;
     c.fillRect(0, 0, cv.width, cv.height);
-    rounded(28, 28, cv.width - 56, cv.height - 56, 18, panel, soft);
+    c.fillStyle = soft;
+    c.fillRect(0, 0, cv.width, 6);
+    rounded(248, 20, 104, 4, 2, accent);
 
     c.textBaseline = 'middle';
-    line('垃圾分类大作战', 72, 'bold 30px system-ui, "Microsoft YaHei", sans-serif', text);
-    line(fit(mode + ' · ' + levelName + ' · ' + stamp, 480),
-      104, '15px system-ui, "Microsoft YaHei", sans-serif', muted);
-    line(grade || 'C', 166, 'bold 86px system-ui, sans-serif', accent);
+    line('垃圾分类大作战', 60, 'bold 28px system-ui, "Microsoft YaHei", sans-serif', text);
+    line(mode + ' · ' + stamp, 88, '14px system-ui, "Microsoft YaHei", sans-serif', muted);
+    line(fit(levelName, 480), 110, '13px system-ui, "Microsoft YaHei", sans-serif', muted);
+    line(grade || 'C', 165, 'bold 72px system-ui, sans-serif', accent);
     line('得分 ' + (st.score || 0) + ' · 准确率 ' + Math.round(acc * 100) + '%',
-      218, 'bold 22px system-ui, "Microsoft YaHei", sans-serif', text);
+      212, 'bold 20px system-ui, "Microsoft YaHei", sans-serif', text);
     line('最大连击 ' + (st.maxCombo || 0) + ' · 用时 ' + this.fmtTime(st.elapsed || 0) +
-      ' · 完美 ' + (counts.perfect || 0), 246,
-      '15px system-ui, "Microsoft YaHei", sans-serif', muted);
+      ' · 完美 ' + (counts.perfect || 0), 238,
+      '14px system-ui, "Microsoft YaHei", sans-serif', muted);
+    divider(258);
 
     c.textAlign = 'left';
     data.rows.forEach((r, i) => {
-      const y2 = 286 + i * 28;
-      c.font = '14px system-ui, "Microsoft YaHei", sans-serif';
+      const y2 = 286 + i * 26;
+      c.font = '13px system-ui, "Microsoft YaHei", sans-serif';
       c.fillStyle = v('--bin-' + r.bin, accent);
       c.fillText(this.CAT_NAMES[r.bin], 70, y2);
       rounded(150, y2 - 5, 330, 10, 5, v('--panel-2', '#eef4fb'));
       if (r.total) rounded(150, y2 - 5, Math.max(6, r.rate * 330), 10, 5, v('--accent-2', '#60a5fa'));
-      c.font = 'bold 13px system-ui, sans-serif';
+      c.font = 'bold 12px system-ui, sans-serif';
       c.fillStyle = text;
       c.textAlign = 'right';
       c.fillText(r.total ? Math.round(r.rate * 100) + '%' : '--', 525, y2);
       c.textAlign = 'left';
     });
+    divider(384);
 
     c.textAlign = 'center';
     const firstWrong = data.top[0];
     line(firstWrong ? '高频错题：' + fit(firstWrong.name + '×' + firstWrong.count, 360) : '高频错题：本局没有错题',
-      398, '15px system-ui, "Microsoft YaHei", sans-serif', text);
+      404, '14px system-ui, "Microsoft YaHei", sans-serif', text);
     if (shareCode) {
-      rounded(120, 420, 360, 32, 16, soft);
-      line('挑战码 ' + shareCode, 436, 'bold 17px system-ui, "Microsoft YaHei", sans-serif', accent);
-      line('蓝白清爽 · 输入挑战码即可同谱 PK', 462, '14px system-ui, "Microsoft YaHei", sans-serif', muted);
+      rounded(120, 422, 360, 28, 14, soft);
+      line('挑战码 ' + shareCode, 436, 'bold 16px system-ui, "Microsoft YaHei", sans-serif', accent);
+      line('蓝白清爽 · 输入挑战码即可同谱 PK', 458, '13px system-ui, "Microsoft YaHei", sans-serif', muted);
     } else {
-      line('蓝白清爽 · 环保科普节奏游戏', 428, '14px system-ui, "Microsoft YaHei", sans-serif', muted);
+      line('蓝白清爽 · 环保科普节奏游戏', 414, '13px system-ui, "Microsoft YaHei", sans-serif', muted);
     }
 
     el.appendChild(cv);

@@ -588,7 +588,22 @@ kbd {
   display: block; margin-top: 2px;
   color: var(--muted); font-size: calc(var(--report-fs-sm) * var(--font-scale));
 }
-.report-copy { display: block; margin: 0 auto; }
+.report-level {
+  margin: 0 0 4px;
+  color: var(--muted); font-size: calc(var(--report-fs-sm) * var(--font-scale));
+}
+.report-actions {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 6px 10px; margin-top: 10px;
+}
+.report-actions .btn-plain,
+.poster-actions .btn-plain {
+  width: auto; min-width: 148px; margin: 0; padding: 7px 16px;
+  font-size: calc(var(--report-fs-sm) * var(--font-scale));
+}
+.report-action-hint {
+  color: var(--muted); font-size: calc(var(--report-fs-sm) * var(--font-scale));
+}
 .report-fallback {
   width: 100%; min-height: 120px; margin-top: 8px;
   padding: 8px; border: 1px solid var(--line); border-radius: 10px;
@@ -753,8 +768,8 @@ kbd {
 .combo-stars { color: var(--gold); font-size: 14px; letter-spacing: 2px; }
 
 /* 按钮并排，减少面板高度 */
-.result-btns { display: flex; gap: 10px; margin-top: 18px; }
-.result-btns button { width: auto; flex: 1; margin: 0; padding: 11px 0; font-size: 15px; }
+.result-btns { display: flex; gap: 10px; margin-top: 14px; }
+.result-btns button { width: auto; flex: 1; margin: 0; padding: 9px 0; font-size: 14px; }
 @media (max-width: 420px) {
   .result-btns { flex-direction: column; }
 }
@@ -1440,16 +1455,19 @@ kbd {
 .custom-form .custom-check { justify-content: flex-start; }
 .custom-form .home-btn { width: 100%; margin-top: 10px; }
 
-.result-share { margin-top: 12px; text-align: center; }
+.result-share {
+  margin-top: 12px; padding-top: 12px;
+  border-top: 1px solid var(--line); text-align: center;
+}
 .poster-actions {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
 }
 .poster-hint {
   color: var(--muted); font-size: calc(var(--report-fs-sm) * var(--font-scale));
 }
 .result-share canvas {
-  max-width: 100%; height: auto; border-radius: 12px;
-  border: 1px solid var(--line); margin-top: 8px;
+  max-width: 100%; height: auto; border-radius: 14px;
+  border: 1px solid var(--line); margin-top: 10px;
 }
 
 /* ========== 关卡页布局重排：主流程左、进度与提示右 ========== */
